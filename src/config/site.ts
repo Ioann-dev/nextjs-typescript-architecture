@@ -7,6 +7,7 @@ export const navigation: readonly NavigationItem[] = [
   { href: "/", label: "Home" },
   { href: "/architecture", label: "Architecture" },
   { href: "/components", label: "Components" },
+  { href: "/tasks", label: "Tasks" },
 ];
 
 export const siteDescription =

@@ -17,6 +17,7 @@ export function Select({
   label,
   hint,
   error,
+  hideLabel,
   id,
   required,
   className,
@@ -25,7 +26,14 @@ export function Select({
 }: SelectProps) {
   const a11y = useFieldA11y({ hint, error }, id);
   return (
-    <FieldShell label={label} hint={hint} error={error} a11y={a11y} required={required}>
+    <FieldShell
+      label={label}
+      hint={hint}
+      error={error}
+      hideLabel={hideLabel}
+      a11y={a11y}
+      required={required}
+    >
       <select
         {...a11y.controlProps}
         required={required}

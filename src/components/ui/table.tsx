@@ -9,7 +9,9 @@ interface TableProps extends ComponentProps<"table"> {
 
 /**
  * The wrapper is a focusable, labelled region so keyboard users can scroll wide
- * tables horizontally on small screens.
+ * tables horizontally on small screens. It is `relative` so absolutely positioned
+ * `sr-only` content inside the table is clipped with it; otherwise it escapes the
+ * scroll container and widens the whole page.
  */
 export function Table({ caption, className, children, ...props }: TableProps) {
   return (
@@ -17,7 +19,7 @@ export function Table({ caption, className, children, ...props }: TableProps) {
       role="region"
       aria-label={caption}
       tabIndex={0}
-      className="border-border overflow-x-auto rounded-lg border"
+      className="border-border relative overflow-x-auto rounded-lg border"
     >
       <table className={cn("w-full text-left text-sm", className)} {...props}>
         <caption className="sr-only">{caption}</caption>

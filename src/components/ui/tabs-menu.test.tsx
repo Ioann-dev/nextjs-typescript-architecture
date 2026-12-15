@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -112,5 +112,66 @@ describe("DropdownMenu", () => {
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+});
+
+describe("DropdownMenu keyboard navigation (regression)", () => {
+  // Radix moves focus to the first item a moment *after* the menu mounts. A real
+  // browser run once looked like "ArrowDown does nothing" because keys were sent
+  // before that happened. These tests synchronise on the focused item, as a user
+  // effectively does, and pin down the full key map.
+  function Example() {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Rename</DropdownMenuItem>
+          <DropdownMenuItem>Duplicate</DropdownMenuItem>
+          <DropdownMenuItem>Delete</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  const item = (name: string) => screen.getByRole("menuitem", { name });
+
+  async function openMenu(key: string) {
+    const user = userEvent.setup();
+    render(<Example />);
+    await user.tab();
+    await user.keyboard(key);
+    await waitFor(() => expect(item("Rename")).toHaveFocus());
+    return user;
+  }
+
+  it.each(["{Enter}", " ", "{ArrowDown}"])(
+    "focuses the first item after opening with %j",
+    async (key) => {
+      await openMenu(key);
+    },
+  );
+
+  it("moves down and up through every item", async () => {
+    const user = await openMenu("{Enter}");
+    await user.keyboard("{ArrowDown}");
+    expect(item("Duplicate")).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(item("Delete")).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(item("Duplicate")).toHaveFocus();
+  });
+
+  it("jumps to the ends with Home and End", async () => {
+    const user = await openMenu("{Enter}");
+    await user.keyboard("{End}");
+    expect(item("Delete")).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(item("Rename")).toHaveFocus();
+  });
+
+  it("supports typeahead", async () => {
+    const user = await openMenu("{Enter}");
+    await user.keyboard("d");
+    expect(item("Duplicate")).toHaveFocus();
   });
 });

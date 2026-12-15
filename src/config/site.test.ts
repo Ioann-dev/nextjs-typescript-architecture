@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { navigation } from "@/config/site";
 
 describe("navigation", () => {
-  it("includes the components showcase", () => {
+  it("includes the components showcase and the tasks demo", () => {
     expect(navigation).toContainEqual({ href: "/components", label: "Components" });
+    expect(navigation).toContainEqual({ href: "/tasks", label: "Tasks" });
   });
 
   it("has unique, root-relative hrefs and unique labels", () => {

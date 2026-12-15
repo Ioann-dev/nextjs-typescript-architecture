@@ -17,6 +17,29 @@ describe("parseClientEnv", () => {
     expect(env.NEXT_PUBLIC_SITE_NAME).toBe("Example");
   });
 
+  it("defaults the API base URL to the same-origin demo API", () => {
+    expect(parseClientEnv({}).NEXT_PUBLIC_API_BASE_URL).toBe("/api");
+  });
+
+  it("accepts relative and absolute API base URLs", () => {
+    expect(
+      parseClientEnv({ NEXT_PUBLIC_API_BASE_URL: "/v1" }).NEXT_PUBLIC_API_BASE_URL,
+    ).toBe("/v1");
+    expect(
+      parseClientEnv({ NEXT_PUBLIC_API_BASE_URL: "https://api.example.test" })
+        .NEXT_PUBLIC_API_BASE_URL,
+    ).toBe("https://api.example.test");
+  });
+
+  it("rejects an API base URL that is neither relative nor http(s)", () => {
+    expect(() => parseClientEnv({ NEXT_PUBLIC_API_BASE_URL: "ftp://x" })).toThrow(
+      /NEXT_PUBLIC_API_BASE_URL/,
+    );
+    expect(() => parseClientEnv({ NEXT_PUBLIC_API_BASE_URL: "api" })).toThrow(
+      /NEXT_PUBLIC_API_BASE_URL/,
+    );
+  });
+
   it("rejects an invalid URL", () => {
     expect(() => parseClientEnv({ NEXT_PUBLIC_SITE_URL: "not a url" })).toThrow(
       /NEXT_PUBLIC_SITE_URL/,

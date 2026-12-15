@@ -87,6 +87,20 @@ describe("Table", () => {
     expect(within(table).getByRole("rowheader", { name: "Ada" })).toBeInTheDocument();
   });
 
+  it("contains visually hidden content inside the scroll region", () => {
+    // Regression: `sr-only` is absolutely positioned. Without a positioned scroll
+    // container it escapes the overflow clip and widens the whole page on mobile.
+    render(
+      <Table caption="Users">
+        <TableBody />
+      </Table>,
+    );
+    expect(screen.getByRole("region", { name: "Users" })).toHaveClass(
+      "relative",
+      "overflow-x-auto",
+    );
+  });
+
   it("makes the scroll region keyboard focusable", async () => {
     render(
       <Table caption="Users">

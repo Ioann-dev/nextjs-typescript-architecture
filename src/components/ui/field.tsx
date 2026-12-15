@@ -8,6 +8,8 @@ export interface FieldProps {
   hint?: string | undefined;
   /** Validation message. Its presence marks the control as invalid. */
   error?: string | undefined;
+  /** Keeps the label for assistive tech but hides it visually (e.g. inside table rows). */
+  hideLabel?: boolean | undefined;
 }
 
 interface FieldA11y {
@@ -54,13 +56,17 @@ export function FieldShell({
   label,
   hint,
   error,
+  hideLabel,
   a11y,
   required,
   children,
 }: FieldShellProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={a11y.id} className="text-sm font-medium">
+      <label
+        htmlFor={a11y.id}
+        className={cn("text-sm font-medium", hideLabel && "sr-only")}
+      >
         {label}
         {required ? (
           <span aria-hidden="true" className="text-danger">

@@ -9,14 +9,14 @@ and configuration values are synthetic.
 
 ## Status
 
-The project is built in phases. **Phases 1 and 2 (foundation, design system and UI components) are
+The project is built in phases. **Phases 1 to 3 (foundation, design system, and typed API, forms and state) are
 complete.** Later phases are planned but not implemented.
 
 | Phase | Scope                                                | State       |
 | ----- | ---------------------------------------------------- | ----------- |
 | 1     | Foundation and architecture                          | Done        |
 | 2     | Design system and reusable UI components             | Done        |
-| 3     | Typed API integration, forms and state management    | Not started |
+| 3     | Typed API integration, forms and state management    | Done        |
 | 4     | Performance, accessibility and security              | Not started |
 | 5     | Unit, integration and end-to-end testing             | Not started |
 | 6     | Docker, GitHub Actions and engineering documentation | Not started |
@@ -29,7 +29,9 @@ complete.** Later phases are planned but not implemented.
 | UI              | React 19                                        |
 | Language        | TypeScript 5.9, `strict` plus additional checks |
 | Styling         | Tailwind CSS 4                                  |
-| Validation      | Zod 4                                           |
+| Validation      | Zod 4 (shared client/server schemas)            |
+| Server state    | TanStack Query 5                                |
+| Forms           | React Hook Form with the Zod resolver           |
 | Package manager | pnpm (lockfile committed)                       |
 | Linting         | ESLint 9 (flat config, `eslint-config-next`)    |
 | Formatting      | Prettier with the Tailwind class-sorting plugin |
@@ -64,16 +66,17 @@ pnpm dev                     # http://localhost:3000
 
 ```text
 src/
-├── app/          Routing only: layouts, pages, loading / error / not-found states
+├── app/          Routing only: pages, layouts, states, and api/ Route Handlers
 ├── features/     Vertical slices (components, data, types) behind a public index.ts
 │   ├── architecture/
-│   └── component-showcase/   Demos for the /components route
+│   ├── component-showcase/   Demos for the /components route
+│   └── tasks/                Typed API, hooks, forms and UI for /tasks
 ├── components/
 │   ├── layout/   Application shell: header, navigation, footer, skip link
 │   ├── ui/       Design-system components, exported through ui/index.ts
 │   └── theme/    Theme store and toggle
 ├── config/       Validated environment and static site configuration
-├── lib/          Pure, framework-agnostic utilities
+├── lib/          Utilities: api/ (client + server helpers), query/ (TanStack setup)
 └── test/         Shared test setup and stubs
 ```
 
@@ -165,18 +168,130 @@ through `@theme inline`, so components use names such as `bg-surface`, `text-mut
   readers. Skeletons are hidden from assistive technology.
 - **Forms:** invalid submits focus the first invalid control and show a summary alert.
 
+## API architecture
+
+```text
+Browser                                              Server
+────────                                             ──────
+TasksWorkspace ─► hooks (TanStack Query)
+                    └► tasksApi ─► ApiClient ──────► app/api/tasks/**/route.ts
+                         (Zod-validated)   fetch          └► shared Zod schemas
+                                                          └► task-store (in-memory)
+```
+
+- **`features/tasks/schemas.ts`** is the single contract: entity, create/patch payloads and
+  list query, all Zod schemas. It is browser-safe and imported by the client, the forms and
+  the Route Handlers, so a rule is written once and enforced on both sides.
+- **`lib/api/client.ts`** is a small generic client. Every call takes a Zod schema; the
+  result type is inferred from it and the body is validated at runtime, so a drifting
+  backend fails loudly as `invalid_response` instead of corrupting the UI.
+- **`lib/api/errors.ts`**: every failure is an `ApiError` with a `kind` (`http`, `network`,
+  `timeout`, `aborted`, `invalid_response`), optional `status`, `code` and `fieldErrors`, and a
+  `retryable` flag. Timeouts and caller cancellation are distinguished from network failure.
+- **Cancellation:** requests accept an `AbortSignal`; TanStack passes one and aborts it when a
+  query is cancelled. A per-request timeout (10 s default) is merged with it.
+- **Base URL** comes from `NEXT_PUBLIC_API_BASE_URL` (default `/api`, same origin).
+- **Server-only code** (`lib/api/server/*`, `features/tasks/server/*`) imports `server-only`,
+  so importing it from a Client Component fails the build. `lib/api/client.ts`, the schemas
+  and the hooks contain no server code.
+
+### Endpoints
+
+| Method | Path             | Success                                            | Errors                                                                                  |
+| ------ | ---------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| GET    | `/api/tasks`     | 200 `{ items, page, pageSize, total, totalPages }` | none: invalid params fall back to defaults                                              |
+| POST   | `/api/tasks`     | 201 task                                           | 400 invalid JSON, 409 store full, 413 too large, 415 wrong content type, 422 validation |
+| GET    | `/api/tasks/:id` | 200 task                                           | 404                                                                                     |
+| PATCH  | `/api/tasks/:id` | 200 task                                           | 400, 404, 413, 415, 422 (empty patch is rejected)                                       |
+| DELETE | `/api/tasks/:id` | 204                                                | 404                                                                                     |
+
+List query parameters: `q` (search title and description), `status` (`all`, `todo`,
+`in_progress`, `done`), `sort` (`createdAt`, `title`, `priority`, `status`), `order`
+(`asc`, `desc`), `page`, `pageSize` (5, 10 or 20). An out-of-range `page` is clamped to the
+last page. All responses are `Cache-Control: no-store`. Errors share one shape:
+`{ "error": { "code", "message", "fieldErrors"? } }`.
+
+### Demo storage limitations
+
+Tasks live in an in-memory `Map` on the server process (`features/tasks/server/task-store.ts`),
+seeded with 18 synthetic tasks and capped at 200.
+
+- Data is lost on restart or redeploy, and each serverless instance would hold its own copy.
+- There is no authentication, ownership, rate limiting or concurrency control.
+- It is **not production-ready persistence**. It exists so the front-end architecture can be
+  shown without external services. Replace the store module to use a real database.
+
+## Data flow and caching
+
+1. `/tasks` is a Server Component page. It renders static content and mounts
+   `TasksWorkspace`, the only client entry, inside `Suspense` (required by `useSearchParams`).
+2. `app/tasks/layout.tsx` mounts `QueryProvider`, so only this route ships TanStack Query.
+3. `useTasksQuery(query)` fetches with a typed key (`taskKeys.list(query)`), so each combination
+   of search, filter, sort and page is cached separately. Identical concurrent requests are
+   deduplicated, and previous results stay on screen while the next page loads.
+4. **Freshness:** a global 30 s `staleTime`, overridden to 15 s for lists. Window-focus refetch
+   is off, since the demo data only changes through this UI.
+5. **Retries:** queries retry at most twice with exponential backoff, and only for transient
+   failures (network, timeout, 408, 429, 5xx). 4xx and invalid responses fail immediately.
+   Mutations are never retried.
+6. **Invalidation:** create and delete invalidate every task query, since they change totals
+   and page contents. Update is the one **optimistic** mutation: a status change is small and
+   frequent, so cached lists are patched at once and restored from a snapshot if the server
+   rejects it; the lists are then refetched either way. Create and delete are deliberately not
+   optimistic because the server decides ordering and pagination.
+
+There is no second copy of server data in a global store.
+
+## State ownership
+
+| State                                  | Lives in                      | Why                                                           |
+| -------------------------------------- | ----------------------------- | ------------------------------------------------------------- |
+| Search, status, sort, page, page size  | URL search params             | Shareable, bookmarkable, restored by Back/Forward and reload  |
+| Tasks and mutation status              | TanStack Query                | Asynchronous, shared, cacheable, needs invalidation           |
+| Open dialog, notice, search keystrokes | Local React state             | Transient, owned by one component tree, meaningless elsewhere |
+| Form field values and errors           | React Hook Form               | Isolated per form; avoids re-rendering the whole workspace    |
+| Colour theme                           | `localStorage` + `data-theme` | A user preference that must apply before first paint          |
+
+Redux and Zustand are intentionally absent: nothing here is both client-owned and shared
+across distant components. Search input is the one subtle case: the box holds the draft while
+typing and only the settled, debounced value (300 ms) is written to the URL, so there is one
+request per pause rather than one per keystroke.
+
+## Forms and validation
+
+`TaskForm` uses React Hook Form with `zodResolver(taskInputSchema)`, the same schema the Route
+Handlers use. The server validates every mutation again regardless of the client.
+
+- Field messages appear under each control and are linked with `aria-describedby`.
+- An invalid submit focuses the first invalid field. Validation also runs on blur once a field
+  is touched.
+- A `422` response's `fieldErrors` are mapped onto the matching inputs and focus moves to the
+  first one. Errors that are not field-specific appear in an alert. Unexpected errors show a
+  generic message and never leak internals.
+- While submitting, the button is disabled, `aria-busy` is set and Cancel is disabled, so a
+  second submission is impossible by click or by pressing Enter.
+- Dialogs are controlled, so focus is returned to the opener explicitly
+  (`useReturnFocus`); if the opener was removed (a deleted row) focus moves to the results
+  region instead of falling back to `<body>`.
+- Outcomes are announced through a persistent `aria-live` region.
+
 ## Testing
 
 ```bash
 pnpm test
 ```
 
-Tests are colocated with the code. They cover configuration parsing, utilities, component
-variants, Button loading and disabled behaviour, form-control labelling and error wiring,
+Tests are colocated with the code. They cover the API client (success, HTTP errors, invalid
+responses, network failure, timeout, cancellation), Route Handlers (CRUD, validation, limits),
+query and mutation behaviour (deduplication, caching, retries, invalidation, optimistic
+rollback), forms, URL-synchronised search, filter, sort and pagination, plus configuration
+parsing, utilities, component variants, Button loading and disabled behaviour, form-control labelling and error wiring,
 dialog focus trap / Escape / focus return, tab and menu keyboard navigation, theme selection
 and persistence, form validation, navigation configuration and in-page anchor integrity.
-`server-only` is aliased to an empty module and a few browser APIs missing from jsdom are
-shimmed in `src/test/setup.ts`; assertions on focus, keys and ARIA run against real DOM
+Workspace tests are integration tests: `fetch` is replaced by a function that calls the real
+Route Handlers in-process (`src/test/api-fetch.ts`), and `next/navigation` by a small
+observable stand-in (`src/test/navigation-mock.ts`). `server-only` is aliased to an empty
+module and a few browser APIs missing from jsdom are shimmed in `src/test/setup.ts`; assertions on focus, keys and ARIA run against real DOM
 behaviour. jsdom does not do layout, so responsive behaviour is not covered by the suite.
 
 ## Engineering decisions
@@ -194,13 +309,28 @@ behaviour. jsdom does not do layout, so responsive behaviour is not covered by t
 - **No styling library.** Components are Tailwind classes over semantic tokens; Radix supplies
   behaviour only for the three widgets whose accessibility is hard to hand-roll.
 
+### Phase 3 decisions and trade-offs
+
+- **TanStack Query over hand-written fetch effects.** Deduplication, cache keys, cancellation,
+  retries and invalidation are the problem it solves; reimplementing them would be more code
+  and more bugs. The cost is a dependency, scoped to the `/tasks` route.
+- **Client-side fetching for the list.** It keeps the demo simple and lets URL state drive
+  queries. The trade-off is a skeleton on first load instead of server-rendered rows;
+  prefetching on the server and hydrating the cache is the natural next step.
+- **React Hook Form plus Zod.** Uncontrolled inputs keep typing cheap, and sharing the schema
+  removes client/server rule drift. Server validation remains the source of truth.
+- **No client-side retry of mutations**, since create is not idempotent.
+- **Optimistic updates only for status changes.** A filtered list may briefly show a row that
+  no longer matches its filter until the refetch completes.
+- **Demo API is not hardened.** There is no authentication or rate limiting by design.
+
 ## Limitations
 
-- Only three routes exist, and they exist to demonstrate structure and components.
-- No favicon, so browsers receive a 404 for `/favicon.ico`.
+- Four pages and a small API exist to demonstrate structure, components and data flow.
 - The Table component has no sorting or pagination, and there is no toast component.
 - No end-to-end tests, CI pipeline or container setup yet.
-- No data fetching, forms or state management yet.
+- The demo store is in-memory only (see above). Two browser tabs share it; two server instances would not.
+- The task list is fetched on the client, so there is no server-rendered data on `/tasks`.
 - No security headers or performance measurements yet.
 
 ## Licence
