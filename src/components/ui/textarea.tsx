@@ -1,9 +1,15 @@
 import type { ComponentProps } from "react";
 
-import { controlClasses, FieldShell, useFieldA11y, type FieldProps } from "@/components/ui/field";
+import {
+  controlClasses,
+  FieldShell,
+  useFieldA11y,
+  type FieldProps,
+} from "@/components/ui/field";
 import { cn } from "@/lib/cn";
 
-export interface TextareaProps extends Omit<ComponentProps<"textarea">, "id">, FieldProps {
+export interface TextareaProps
+  extends Omit<ComponentProps<"textarea">, "id">, FieldProps {
   id?: string | undefined;
 }
 

@@ -28,7 +28,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="flex min-h-screen flex-col">
         <SkipLink />
         <SiteHeader />
-        <main id="main-content" className="flex-1 py-10 sm:py-16">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 py-10 outline-none sm:py-16"
+        >
           {children}
         </main>
         <SiteFooter />

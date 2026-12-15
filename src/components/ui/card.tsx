@@ -34,6 +34,9 @@ export function CardContent({ className, ...props }: ComponentProps<"div">) {
 
 export function CardFooter({ className, ...props }: ComponentProps<"div">) {
   return (
-    <div className={cn("border-border flex items-center gap-2 border-t p-5", className)} {...props} />
+    <div
+      className={cn("border-border flex items-center gap-2 border-t p-5", className)}
+      {...props}
+    />
   );
 }

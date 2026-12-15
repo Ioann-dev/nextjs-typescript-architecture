@@ -1,4 +1,10 @@
-import { applyTheme, DEFAULT_THEME, parseTheme, THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
+import {
+  applyTheme,
+  DEFAULT_THEME,
+  parseTheme,
+  THEME_STORAGE_KEY,
+  type Theme,
+} from "@/lib/theme";
 
 const THEME_EVENT = "themechange";
 

@@ -2,7 +2,8 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
 
-export type BadgeVariant = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+export type BadgeVariant =
+  "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
 export interface BadgeProps extends ComponentProps<"span"> {
   variant?: BadgeVariant;

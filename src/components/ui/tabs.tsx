@@ -8,7 +8,10 @@ import { cn } from "@/lib/cn";
 /** Radix Tabs implements the WAI-ARIA tabs pattern, including arrow-key roving focus. */
 export const Tabs = TabsPrimitive.Root;
 
-export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
+export function TabsList({
+  className,
+  ...props
+}: ComponentProps<typeof TabsPrimitive.List>) {
   return (
     <TabsPrimitive.List
       className={cn("border-border flex gap-1 overflow-x-auto border-b", className)}

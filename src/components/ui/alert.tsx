@@ -27,7 +27,13 @@ const prefixes: Record<AlertVariant, string> = {
  * Urgent variants use `role="alert"` (assertive); the rest use `role="status"`
  * (polite). The prefix keeps meaning available without relying on colour alone.
  */
-export function Alert({ variant = "info", title, className, children, ...props }: AlertProps) {
+export function Alert({
+  variant = "info",
+  title,
+  className,
+  children,
+  ...props
+}: AlertProps) {
   const urgent = variant === "danger" || variant === "warning";
   return (
     <div

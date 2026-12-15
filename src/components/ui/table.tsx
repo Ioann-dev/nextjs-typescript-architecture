@@ -39,9 +39,17 @@ export function TableRow({ className, ...props }: ComponentProps<"tr">) {
   return <tr className={className} {...props} />;
 }
 
-export function TableHeaderCell({ className, scope = "col", ...props }: ComponentProps<"th">) {
+export function TableHeaderCell({
+  className,
+  scope = "col",
+  ...props
+}: ComponentProps<"th">) {
   return (
-    <th scope={scope} className={cn("px-4 py-3 font-semibold whitespace-nowrap", className)} {...props} />
+    <th
+      scope={scope}
+      className={cn("px-4 py-3 font-semibold whitespace-nowrap", className)}
+      {...props}
+    />
   );
 }
 

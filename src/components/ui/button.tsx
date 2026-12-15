@@ -15,7 +15,8 @@ export interface ButtonProps extends ComponentProps<"button"> {
 
 export const buttonVariants: Record<ButtonVariant, string> = {
   primary: "bg-accent text-accent-foreground hover:bg-accent-hover",
-  secondary: "border border-border-strong bg-surface text-foreground hover:bg-surface-subtle",
+  secondary:
+    "border border-border-strong bg-surface text-foreground hover:bg-surface-subtle",
   ghost: "text-foreground hover:bg-surface-subtle",
   danger: "bg-danger text-background hover:opacity-90",
 };
@@ -49,7 +50,7 @@ export function Button({
     >
       {loading ? <Spinner size="sm" /> : null}
       {children}
-      {loading ? <span className="sr-only">Loading</span> : null}
+      {loading ? <span className="sr-only">, loading</span> : null}
     </button>
   );
 }

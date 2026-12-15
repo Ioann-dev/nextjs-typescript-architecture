@@ -50,7 +50,14 @@ interface FieldShellProps extends FieldProps {
   children: ReactNode;
 }
 
-export function FieldShell({ label, hint, error, a11y, required, children }: FieldShellProps) {
+export function FieldShell({
+  label,
+  hint,
+  error,
+  a11y,
+  required,
+  children,
+}: FieldShellProps) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={a11y.id} className="text-sm font-medium">

@@ -50,7 +50,10 @@ export function DropdownMenuLabel({
   ...props
 }: ComponentProps<typeof MenuPrimitive.Label>) {
   return (
-    <MenuPrimitive.Label className={cn("text-muted px-3 py-2 text-xs font-medium", className)} {...props} />
+    <MenuPrimitive.Label
+      className={cn("text-muted px-3 py-2 text-xs font-medium", className)}
+      {...props}
+    />
   );
 }
 
@@ -58,5 +61,10 @@ export function DropdownMenuSeparator({
   className,
   ...props
 }: ComponentProps<typeof MenuPrimitive.Separator>) {
-  return <MenuPrimitive.Separator className={cn("bg-border my-1 h-px", className)} {...props} />;
+  return (
+    <MenuPrimitive.Separator
+      className={cn("bg-border my-1 h-px", className)}
+      {...props}
+    />
+  );
 }

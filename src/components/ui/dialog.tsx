@@ -9,7 +9,10 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-interface DialogContentProps extends Omit<ComponentProps<typeof DialogPrimitive.Content>, "title"> {
+interface DialogContentProps extends Omit<
+  ComponentProps<typeof DialogPrimitive.Content>,
+  "title"
+> {
   /** Required: becomes the dialog's accessible name. */
   title: string;
   description?: string;
@@ -40,7 +43,9 @@ export function DialogContent({
         {...(description ? {} : { "aria-describedby": undefined })}
         {...props}
       >
-        <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
+        <DialogPrimitive.Title className="text-lg font-semibold">
+          {title}
+        </DialogPrimitive.Title>
         {description ? (
           <DialogPrimitive.Description className="text-muted mt-1 text-sm">
             {description}

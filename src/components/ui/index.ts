@@ -16,7 +16,12 @@ export {
 } from "@/components/ui/card";
 export { Checkbox, type CheckboxProps } from "@/components/ui/checkbox";
 export { Container } from "@/components/ui/container";
-export { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 export {
   DropdownMenu,
   DropdownMenuContent,
