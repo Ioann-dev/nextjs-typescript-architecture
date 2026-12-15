@@ -1,20 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Alert, Button, EmptyState, Spinner } from "@/components/ui";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Spinner } from "@/components/ui/spinner";
 import {
   useCreateTask,
   useDeleteTask,
   useTasksQuery,
   useUpdateTask,
 } from "@/features/tasks/api/hooks";
-import { DeleteTaskDialog } from "@/features/tasks/components/delete-task-dialog";
 import { TaskFilters } from "@/features/tasks/components/task-filters";
-import {
-  TaskFormDialog,
-  type TaskFormTarget,
-} from "@/features/tasks/components/task-form-dialog";
+import type { TaskFormTarget } from "@/features/tasks/components/task-form-dialog";
 import { TaskPagination } from "@/features/tasks/components/task-pagination";
 import { TaskTable } from "@/features/tasks/components/task-table";
 import { TasksSkeleton } from "@/features/tasks/components/tasks-skeleton";
@@ -29,6 +29,15 @@ import {
   type TaskStatus,
 } from "@/features/tasks/schemas";
 import { isApiError } from "@/lib/api";
+
+// Code splitting: dialogs, React Hook Form and the resolver are only needed once the
+// user opens a dialog, so they load on demand instead of with the page.
+const TaskFormDialog = dynamic(
+  () => import("@/features/tasks/components/task-form-dialog"),
+);
+const DeleteTaskDialog = dynamic(
+  () => import("@/features/tasks/components/delete-task-dialog"),
+);
 
 interface Notice {
   kind: "success" | "danger";
@@ -65,7 +74,7 @@ export function TasksWorkspace() {
       !tasks.isPlaceholderData &&
       resolvedPage !== query.page
     ) {
-      update({ page: resolvedPage });
+      update({ page: resolvedPage }, "replace");
     }
   }, [resolvedPage, tasks.isPlaceholderData, query.page, update]);
 
@@ -86,33 +95,48 @@ export function TasksWorkspace() {
     setDeleteTarget(null);
   }
 
-  function handleStatusChange(task: Task, status: TaskStatus) {
-    updateTask.mutate(
-      { id: task.id, patch: { status } },
-      {
-        onSuccess: () =>
-          setNotice({
-            kind: "success",
-            text: `“${task.title}” moved to ${statusLabels[status]}.`,
-          }),
-        onError: (error) =>
-          setNotice({
-            kind: "danger",
-            text: `Could not update “${task.title}”. The change was reverted. ${isApiError(error) ? error.message : ""}`.trim(),
-          }),
-      },
-    );
-  }
+  // Stable identities (useCallback) let the memoised table rows skip re-rendering.
+  const { mutate: changeStatus } = updateTask;
+  const handleStatusChange = useCallback(
+    (task: Task, status: TaskStatus) => {
+      changeStatus(
+        { id: task.id, patch: { status } },
+        {
+          onSuccess: () =>
+            setNotice({
+              kind: "success",
+              text: `“${task.title}” moved to ${statusLabels[status]}.`,
+            }),
+          onError: (error) =>
+            setNotice({
+              kind: "danger",
+              text: `Could not update “${task.title}”. The change was reverted. ${isApiError(error) ? error.message : ""}`.trim(),
+            }),
+        },
+      );
+    },
+    [changeStatus],
+  );
 
-  function openForm(target: TaskFormTarget) {
-    returnFocus.remember();
-    setFormTarget(target);
-  }
-
-  function openDelete(task: Task) {
-    returnFocus.remember();
-    setDeleteTarget(task);
-  }
+  const { remember } = returnFocus;
+  const openForm = useCallback(
+    (target: TaskFormTarget) => {
+      remember();
+      setFormTarget(target);
+    },
+    [remember],
+  );
+  const openEdit = useCallback(
+    (task: Task) => openForm({ mode: "edit", task }),
+    [openForm],
+  );
+  const openDelete = useCallback(
+    (task: Task) => {
+      remember();
+      setDeleteTarget(task);
+    },
+    [remember],
+  );
 
   function clearFilters() {
     update({ q: DEFAULT_TASK_QUERY.q, status: DEFAULT_TASK_QUERY.status });
@@ -198,10 +222,23 @@ export function TasksWorkspace() {
           )
         ) : data ? (
           <div className="space-y-4">
+            {tasks.isError ? (
+              <Alert variant="warning" title="Could not refresh the list">
+                Showing the last loaded results. {tasks.error.message}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="mt-3"
+                  onClick={() => void tasks.refetch()}
+                >
+                  Try again
+                </Button>
+              </Alert>
+            ) : null}
             <TaskTable
               tasks={data.items}
               onStatusChange={handleStatusChange}
-              onEdit={(task) => openForm({ mode: "edit", task })}
+              onEdit={openEdit}
               onDelete={openDelete}
             />
             <TaskPagination
@@ -213,18 +250,22 @@ export function TasksWorkspace() {
         ) : null}
       </div>
 
-      <TaskFormDialog
-        target={formTarget}
-        onSubmit={handleFormSubmit}
-        onClose={() => setFormTarget(null)}
-        onCloseAutoFocus={returnFocus.restore}
-      />
-      <DeleteTaskDialog
-        task={deleteTarget}
-        onConfirm={handleDelete}
-        onClose={() => setDeleteTarget(null)}
-        onCloseAutoFocus={returnFocus.restore}
-      />
+      {formTarget ? (
+        <TaskFormDialog
+          target={formTarget}
+          onSubmit={handleFormSubmit}
+          onClose={() => setFormTarget(null)}
+          onCloseAutoFocus={returnFocus.restore}
+        />
+      ) : null}
+      {deleteTarget ? (
+        <DeleteTaskDialog
+          task={deleteTarget}
+          onConfirm={handleDelete}
+          onClose={() => setDeleteTarget(null)}
+          onCloseAutoFocus={returnFocus.restore}
+        />
+      ) : null}
     </div>
   );
 }

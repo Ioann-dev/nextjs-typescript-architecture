@@ -8,6 +8,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
+import { TASK_LIST_STALE_TIME_MS } from "@/features/tasks/api/cache-policy";
 import { taskKeys } from "@/features/tasks/api/query-keys";
 import { tasksApi } from "@/features/tasks/api/tasks-api";
 import type {
@@ -17,9 +18,6 @@ import type {
   TaskListResponse,
   TaskPatch,
 } from "@/features/tasks/schemas";
-
-/** Lists change often and are cheap to refetch; keep them fresh for 15 seconds. */
-export const TASK_LIST_STALE_TIME_MS = 15_000;
 
 export function useTasksQuery(query: TaskListQuery) {
   return useQuery({

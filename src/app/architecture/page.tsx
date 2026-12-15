@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   description: "Directory layout and Server/Client Component boundaries.",
 };
 
+// Fully static: prerendered at build time, served from the CDN/cache, no per-request work.
+export const dynamic = "force-static";
+
 export default function ArchitecturePage() {
   return (
     <Container className="space-y-12">

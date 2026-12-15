@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TasksWorkspace } from "@/features/tasks/components/tasks-workspace";
 import { resetTaskStore } from "@/features/tasks/server/task-store";
 import { createApiFetch, failingResponse } from "@/test/api-fetch";
-import { getMockSearch, setMockSearch } from "@/test/navigation-mock";
+import { getMockSearch, navigationLog, setMockSearch } from "@/test/navigation-mock";
 import { createTestQueryClient, renderWithQuery } from "@/test/render-with-query";
 
 vi.mock("next/navigation", () => import("@/test/navigation-mock"));
@@ -15,6 +15,7 @@ let apiFetch: ReturnType<typeof createApiFetch>;
 beforeEach(() => {
   resetTaskStore();
   setMockSearch("");
+  navigationLog.length = 0;
   apiFetch = createApiFetch();
   vi.stubGlobal("fetch", apiFetch);
 });
@@ -119,6 +120,33 @@ describe("loading, success and URL state", () => {
     await waitFor(() => expect(getMockSearch()).toBe("q=accessibility"));
     await waitFor(() => expect(summary()).toHaveTextContent("Showing 1–1 of 1 tasks"));
     expect(apiFetch.mock.calls.length - before).toBe(1); // one request, not one per keystroke
+  });
+
+  it("pushes history entries for page, filter and sort changes but replaces while typing", async () => {
+    const { user } = await renderLoaded();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "done");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Sort by" }),
+      "title:asc",
+    );
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), "a");
+    await waitFor(() => expect(navigationLog.at(-1)?.type).toBe("replace"));
+
+    expect(navigationLog.slice(0, 3).map((entry) => entry.type)).toEqual([
+      "push",
+      "push",
+      "push",
+    ]);
+    expect(navigationLog.at(-1)).toMatchObject({ type: "replace" });
+  });
+
+  it("corrects an out-of-range page with replace, not a new history entry", async () => {
+    setMockSearch("page=99");
+    await renderLoaded();
+    await waitFor(() => expect(getMockSearch()).toBe("page=4"));
+    expect(navigationLog.map((entry) => entry.type)).toEqual(["replace"]);
   });
 
   it("follows URL changes made elsewhere, such as the Back button", async () => {
@@ -361,5 +389,22 @@ describe("inline status change", () => {
       "The change was reverted.",
     );
     await waitFor(() => expect(select).toHaveValue(original));
+  });
+});
+
+describe("failure recovery with existing data", () => {
+  it("keeps the last results visible and offers a retry when a refresh fails", async () => {
+    const { user, client } = await renderLoaded();
+
+    failRequests(() => true, 404);
+    await client.invalidateQueries();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not refresh the list");
+    expect(screen.getByRole("table", { name: "Tasks" })).toBeInTheDocument(); // stale rows stay
+
+    vi.stubGlobal("fetch", apiFetch);
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 });

@@ -18,6 +18,10 @@ const idSchema = z.string().regex(/^[\w-]{1,64}$/);
 
 const notFound = () => errorResponse(404, "not_found", "Task not found.");
 
+// Mutable, per-request data: never cached, never prerendered. Responses also send
+// `Cache-Control: no-store` so intermediaries and the browser do not cache them either.
+export const dynamic = "force-dynamic";
+
 export async function GET(
   _request: Request,
   { params }: RouteContext,

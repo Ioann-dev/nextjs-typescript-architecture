@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-import { Input, Select } from "@/components/ui";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { sortOptions, statusLabels } from "@/features/tasks/lib/labels";
 import { PAGE_SIZES, TASK_STATUSES, type TaskListQuery } from "@/features/tasks/schemas";
 import { useDebouncedCallback } from "@/lib/use-debounced-callback";
@@ -11,7 +12,7 @@ export const SEARCH_DEBOUNCE_MS = 300;
 
 interface TaskFiltersProps {
   query: TaskListQuery;
-  onChange: (change: Partial<TaskListQuery>) => void;
+  onChange: (change: Partial<TaskListQuery>, mode?: "push" | "replace") => void;
 }
 
 export function TaskFilters({ query, onChange }: TaskFiltersProps) {
@@ -19,7 +20,7 @@ export function TaskFilters({ query, onChange }: TaskFiltersProps) {
   const [draft, setDraft] = useState(query.q);
   const [seenUrlValue, setSeenUrlValue] = useState(query.q);
   const commitSearch = useDebouncedCallback(
-    (value: string) => onChange({ q: value.trim() }),
+    (value: string) => onChange({ q: value.trim() }, "replace"),
     SEARCH_DEBOUNCE_MS,
   );
 

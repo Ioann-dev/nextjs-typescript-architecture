@@ -3,6 +3,9 @@ import { Container } from "@/components/ui/container";
 import { serverEnv } from "@/config/env.server";
 import { siteDescription } from "@/config/site";
 
+// Fully static: prerendered at build time, served from the CDN/cache, no per-request work.
+export const dynamic = "force-static";
+
 export default function HomePage() {
   return (
     <Container className="space-y-8">

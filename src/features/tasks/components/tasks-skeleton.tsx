@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /** Placeholder shaped like the table so the layout does not jump when data arrives. */
 export function TasksSkeleton({ rows = 5 }: { rows?: number }) {

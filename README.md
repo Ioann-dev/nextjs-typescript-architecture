@@ -9,33 +9,34 @@ and configuration values are synthetic.
 
 ## Status
 
-The project is built in phases. **Phases 1 to 3 (foundation, design system, and typed API, forms and state) are
-complete.** Later phases are planned but not implemented.
+The project is built in phases. **Phases 1 to 4 (foundation, design system, typed API, forms and state, and
+server-side architecture and performance) are complete.** Later phases are planned but not implemented.
 
 | Phase | Scope                                                | State       |
 | ----- | ---------------------------------------------------- | ----------- |
 | 1     | Foundation and architecture                          | Done        |
 | 2     | Design system and reusable UI components             | Done        |
 | 3     | Typed API integration, forms and state management    | Done        |
-| 4     | Performance, accessibility and security              | Not started |
+| 4     | Server-side architecture, rendering, performance     | Done        |
 | 5     | Unit, integration and end-to-end testing             | Not started |
 | 6     | Docker, GitHub Actions and engineering documentation | Not started |
 
 ## Technology stack
 
-| Concern         | Choice                                          |
-| --------------- | ----------------------------------------------- |
-| Framework       | Next.js 16 (App Router, Turbopack)              |
-| UI              | React 19                                        |
-| Language        | TypeScript 5.9, `strict` plus additional checks |
-| Styling         | Tailwind CSS 4                                  |
-| Validation      | Zod 4 (shared client/server schemas)            |
-| Server state    | TanStack Query 5                                |
-| Forms           | React Hook Form with the Zod resolver           |
-| Package manager | pnpm (lockfile committed)                       |
-| Linting         | ESLint 9 (flat config, `eslint-config-next`)    |
-| Formatting      | Prettier with the Tailwind class-sorting plugin |
-| Testing         | Vitest, React Testing Library, jest-dom, jsdom  |
+| Concern         | Choice                                           |
+| --------------- | ------------------------------------------------ |
+| Framework       | Next.js 16 (App Router, Turbopack)               |
+| UI              | React 19                                         |
+| Language        | TypeScript 5.9, `strict` plus additional checks  |
+| Styling         | Tailwind CSS 4                                   |
+| Validation      | Zod 4 (shared client/server schemas)             |
+| Server state    | TanStack Query 5                                 |
+| Forms           | React Hook Form with the Zod resolver            |
+| Package manager | pnpm (lockfile committed)                        |
+| Linting         | ESLint 9 (flat config, `eslint-config-next`)     |
+| Formatting      | Prettier with the Tailwind class-sorting plugin  |
+| Testing         | Vitest, React Testing Library, jest-dom, jsdom   |
+| E2E and a11y    | Playwright (Chromium, Firefox, WebKit), axe-core |
 
 ## Getting started
 
@@ -49,18 +50,20 @@ pnpm dev                     # http://localhost:3000
 
 ### Scripts
 
-| Script              | Purpose                                        |
-| ------------------- | ---------------------------------------------- |
-| `pnpm dev`          | Start the development server                   |
-| `pnpm build`        | Create a production build                      |
-| `pnpm start`        | Serve the production build                     |
-| `pnpm lint`         | Run ESLint                                     |
-| `pnpm format`       | Format all files with Prettier                 |
-| `pnpm format:check` | Verify formatting without writing              |
-| `pnpm typecheck`    | Run the TypeScript compiler without emitting   |
-| `pnpm test`         | Run the test suite once                        |
-| `pnpm test:watch`   | Run tests in watch mode                        |
-| `pnpm verify`       | Lint, format check, typecheck, tests and build |
+| Script              | Purpose                                                                   |
+| ------------------- | ------------------------------------------------------------------------- |
+| `pnpm dev`          | Start the development server                                              |
+| `pnpm build`        | Create a production build                                                 |
+| `pnpm start`        | Serve the production build                                                |
+| `pnpm lint`         | Run ESLint                                                                |
+| `pnpm format`       | Format all files with Prettier                                            |
+| `pnpm format:check` | Verify formatting without writing                                         |
+| `pnpm typecheck`    | Run the TypeScript compiler without emitting                              |
+| `pnpm test`         | Run the test suite once                                                   |
+| `pnpm test:e2e`     | Playwright end-to-end and accessibility tests (builds and serves the app) |
+| `pnpm measure`      | Load-behaviour measurement against a running server (see Performance)     |
+| `pnpm test:watch`   | Run tests in watch mode                                                   |
+| `pnpm verify`       | Lint, format check, typecheck, tests and build                            |
 
 ## Architecture
 
@@ -78,6 +81,9 @@ src/
 ├── config/       Validated environment and static site configuration
 ├── lib/          Utilities: api/ (client + server helpers), query/ (TanStack setup)
 └── test/         Shared test setup and stubs
+
+e2e/              Playwright end-to-end, accessibility and responsive tests
+scripts/          measure.mjs: browser load measurement
 ```
 
 Dependency direction: `app` → `features` → `components` / `config` / `lib`. Features do not
@@ -221,36 +227,81 @@ seeded with 18 synthetic tasks and capped at 200.
 - It is **not production-ready persistence**. It exists so the front-end architecture can be
   shown without external services. Replace the store module to use a real database.
 
-## Data flow and caching
+## Rendering strategy
 
-1. `/tasks` is a Server Component page. It renders static content and mounts
-   `TasksWorkspace`, the only client entry, inside `Suspense` (required by `useSearchParams`).
-2. `app/tasks/layout.tsx` mounts `QueryProvider`, so only this route ships TanStack Query.
-3. `useTasksQuery(query)` fetches with a typed key (`taskKeys.list(query)`), so each combination
-   of search, filter, sort and page is cached separately. Identical concurrent requests are
-   deduplicated, and previous results stay on screen while the next page loads.
-4. **Freshness:** a global 30 s `staleTime`, overridden to 15 s for lists. Window-focus refetch
-   is off, since the demo data only changes through this UI.
-5. **Retries:** queries retry at most twice with exponential backoff, and only for transient
-   failures (network, timeout, 408, 429, 5xx). 4xx and invalid responses fail immediately.
-   Mutations are never retried.
-6. **Invalidation:** create and delete invalidate every task query, since they change totals
-   and page contents. Update is the one **optimistic** mutation: a status change is small and
-   frequent, so cached lists are patched at once and restored from a snapshot if the server
-   rejects it; the lists are then refetched either way. Create and delete are deliberately not
-   optimistic because the server decides ordering and pagination.
+| Route                               | Strategy                            | Why                                            |
+| ----------------------------------- | ----------------------------------- | ---------------------------------------------- |
+| `/`, `/architecture`, `/components` | Static (`force-static`)             | No per-request data; prerendered at build time |
+| `/tasks`                            | Dynamic (`force-dynamic`), streamed | Depends on the URL and on mutable data         |
+| `/api/tasks`, `/api/tasks/[id]`     | Dynamic, `Cache-Control: no-store`  | Mutable data must never be served from a cache |
+
+Every route states its strategy explicitly rather than relying on inference, so a later change
+(for example reading a header in a static page) cannot silently alter caching.
+
+## Server prefetch, hydration and caching
+
+```text
+request /tasks?status=done
+  └─ Server Component (page)
+       ├─ shell streams immediately (heading, notice)
+       └─ <Suspense fallback=skeleton>
+            └─ TasksData (async)
+                 1. parse searchParams with the same Zod schema the client uses
+                 2. request-scoped QueryClient (React cache())
+                 3. prefetchQuery(taskKeys.list(query)) → reads the store directly
+                 4. <HydrationBoundary state={dehydrate(client)}>
+                      └─ TasksWorkspace (client) renders rows in the first HTML
+```
+
+1. **Prefetch.** The server reads the store directly rather than calling its own HTTP API, which
+   avoids a pointless network hop. The cache key and result shape match the client's, so hydrated
+   data is indistinguishable from fetched data.
+2. **Request-scoped clients.** `getQueryClient` wraps `createQueryClient` in React `cache()`: one
+   client per request, never shared between requests. The browser creates its own in
+   `QueryProvider`.
+3. **No duplicate request.** `staleTime` is a shared constant (`cache-policy.ts`) used by both
+   sides, so hydrated data counts as fresh and the page does not refetch on mount. Verified in a
+   unit test and in a real browser (0 `/api/tasks` requests on load).
+4. **Graceful failure.** `prefetchQuery` never throws. If the server fetch fails nothing is cached
+   or dehydrated, and the client fetches through the normal path and shows its own error state.
+5. **After hydration, the client owns the data.** Filter, sort and page changes update the URL
+   with the native History API (which Next.js syncs with `useSearchParams`) and fetch through the
+   API client. `router.push` was deliberately not used: on a dynamic route it triggers a server
+   render per change, adding latency and bypassing the client cache. Back/Forward step through
+   list states; typing in search uses `replaceState` so it does not flood history.
+6. **No stale data after mutations.** Mutations invalidate all task queries (`taskKeys.all`).
+   API responses are `no-store`. A reload or shared link re-renders `/tasks` on the server, so
+   it always starts from current data. Next's Router Cache does not retain dynamic pages by
+   default, so navigating away and back also renders fresh.
+7. **Boundaries.** A `Suspense` boundary streams the shell before data resolves. `app/tasks/error.tsx`
+   is a route-level boundary whose retry refreshes the server render _and_ resets the boundary;
+   `app/global-error.tsx` covers failures in the root layout.
+
+### Client caching policy
+
+- **Freshness:** a global 30 s `staleTime`, 15 s for lists. Window-focus refetch is off, since
+  the demo data only changes through this UI.
+- **Deduplication:** identical concurrent queries share one request. Each combination of search,
+  filter, sort and page has its own key; the previous page stays visible while the next loads.
+- **Retries:** at most twice with exponential backoff, only for transient failures (network,
+  timeout, 408, 429, 5xx). 4xx and invalid responses fail at once. Mutations are never retried.
+- **Invalidation and optimistic updates:** create and delete invalidate every task query, since
+  they change totals and page contents. Status changes are optimistic: cached lists are patched at
+  once and restored from a snapshot if the server rejects, then refetched either way.
+- **Failure states:** a failed first load shows a blocking error with retry. A failed refresh
+  with data on screen keeps the last results and shows a warning with retry.
 
 There is no second copy of server data in a global store.
 
 ## State ownership
 
-| State                                  | Lives in                      | Why                                                           |
-| -------------------------------------- | ----------------------------- | ------------------------------------------------------------- |
-| Search, status, sort, page, page size  | URL search params             | Shareable, bookmarkable, restored by Back/Forward and reload  |
-| Tasks and mutation status              | TanStack Query                | Asynchronous, shared, cacheable, needs invalidation           |
-| Open dialog, notice, search keystrokes | Local React state             | Transient, owned by one component tree, meaningless elsewhere |
-| Form field values and errors           | React Hook Form               | Isolated per form; avoids re-rendering the whole workspace    |
-| Colour theme                           | `localStorage` + `data-theme` | A user preference that must apply before first paint          |
+| State                                  | Lives in                        | Why                                                           |
+| -------------------------------------- | ------------------------------- | ------------------------------------------------------------- |
+| Search, status, sort, page, page size  | URL search params (History API) | Shareable, bookmarkable, restored by Back/Forward and reload  |
+| Tasks and mutation status              | TanStack Query                  | Asynchronous, shared, cacheable, needs invalidation           |
+| Open dialog, notice, search keystrokes | Local React state               | Transient, owned by one component tree, meaningless elsewhere |
+| Form field values and errors           | React Hook Form                 | Isolated per form; avoids re-rendering the whole workspace    |
+| Colour theme                           | `localStorage` + `data-theme`   | A user preference that must apply before first paint          |
 
 Redux and Zustand are intentionally absent: nothing here is both client-owned and shared
 across distant components. Search input is the one subtle case: the box holds the draft while
@@ -294,6 +345,57 @@ observable stand-in (`src/test/navigation-mock.ts`). `server-only` is aliased to
 module and a few browser APIs missing from jsdom are shimmed in `src/test/setup.ts`; assertions on focus, keys and ARIA run against real DOM
 behaviour. jsdom does not do layout, so responsive behaviour is not covered by the suite.
 
+### End-to-end and accessibility tests
+
+```bash
+pnpm exec playwright install chromium firefox webkit   # once
+pnpm test:e2e                                          # builds, serves and runs the suite
+```
+
+Playwright tests in `e2e/` run against the production build in Chromium, Firefox and WebKit.
+They cover server-rendered HTML and hydration (no duplicate request, no hydration errors),
+URL state, create/edit/delete, keyboard and focus behaviour, failure injection (optimistic
+rollback, failed create, delete and refresh, field-level server errors, slow responses), theme
+persistence, responsive overflow at three viewports in both themes, and an axe-core audit
+(WCAG 2.0 to 2.2 A/AA) of every page, plus the open dialogs and the empty state, in both themes.
+The server store is shared, so each test creates and removes its own uniquely named data through
+the API. Automated audits find only a subset of accessibility problems; they do not replace
+manual testing with assistive technology.
+
+## Performance
+
+Measured with `scripts/measure.mjs` (headless Chromium, production build served locally, cold
+context per run, median of 11, link prefetch blocked so each route is measured on its own).
+These are local, single-machine, indicative numbers, not production claims; millisecond-level
+timings are within about one frame (16 ms) of noise.
+
+| `/tasks`                                     | Before Phase 4 | After Phase 4 |
+| -------------------------------------------- | -------------: | ------------: |
+| Initial JavaScript (compressed)              |       239.8 kB |      197.7 kB |
+| `/api/tasks` requests on load                |              1 |             0 |
+| Task rows present in the DOM at              |          59 ms |         20 ms |
+| Row re-renders on dialog open/close (5 rows) |       10 extra |             0 |
+
+What changed, and why:
+
+- **Server prefetch** removed the client request and puts rows in the first HTML.
+- **Barrel imports.** `@/components/ui` re-exports client components (dialog, menu, tabs), so
+  importing it pulled unused Radix code into `/tasks`. The tasks code now imports modules
+  directly and an ESLint rule enforces it. This was the largest saving (about 32 kB).
+- **Lazy dialogs.** The create/edit/delete dialogs, React Hook Form and its resolver load on first
+  use through `next/dynamic` (about 10 kB). Loading the form lazily means the first open waits
+  for one small chunk.
+- **Memoised rows** with stable callbacks. A render-count test fails if rows re-render for
+  unrelated state.
+
+Not changed: `/`, `/architecture` and `/components` are unchanged within measurement noise
+(`/` +1.1 kB, `/components` +2.7 kB after build re-chunking; not investigated further). First
+paint did not improve and was within noise or slightly higher on `/tasks`, because the server now
+does the data work before sending the list. Nothing here was measured on a real network or device.
+
+The shared framework runtime (React and Next.js) is about 140 kB compressed on every route;
+`next experimental-analyze` is the tool used to inspect module sizes.
+
 ## Engineering decisions
 
 - **TypeScript 5.9 rather than 7.** `eslint-config-next` declares support for TypeScript below
@@ -314,9 +416,10 @@ behaviour. jsdom does not do layout, so responsive behaviour is not covered by t
 - **TanStack Query over hand-written fetch effects.** Deduplication, cache keys, cancellation,
   retries and invalidation are the problem it solves; reimplementing them would be more code
   and more bugs. The cost is a dependency, scoped to the `/tasks` route.
-- **Client-side fetching for the list.** It keeps the demo simple and lets URL state drive
-  queries. The trade-off is a skeleton on first load instead of server-rendered rows;
-  prefetching on the server and hydrating the cache is the natural next step.
+- **Server prefetch for the first load, client ownership afterwards.** Rows arrive in the first
+  HTML and no request is repeated, but the route is dynamic, so every full load costs a server
+  render. Later interactions avoid the server entirely, at the price of the data living in two
+  places (server render and client cache) that must share a key and `staleTime`.
 - **React Hook Form plus Zod.** Uncontrolled inputs keep typing cheap, and sharing the schema
   removes client/server rule drift. Server validation remains the source of truth.
 - **No client-side retry of mutations**, since create is not idempotent.
@@ -324,13 +427,32 @@ behaviour. jsdom does not do layout, so responsive behaviour is not covered by t
   no longer matches its filter until the refetch completes.
 - **Demo API is not hardened.** There is no authentication or rate limiting by design.
 
+### Phase 4 notes
+
+- **Radix focus timing.** Radix moves focus between menu items in a `setTimeout`, one macrotask
+  after the key press. Scripted input that sends the next key immediately acts on the previous
+  item, which is what looked like a dropdown defect in the Phase 2 browser check. It is not
+  reachable by a person; tests wait for the focused item between keys.
+- **Dialogs without triggers** do not get Radix's focus restoration, so the workspace restores
+  focus itself (`useReturnFocus`), falling back to the results region when the opener is gone.
+- **Visually hidden content inside a scroll container** (`sr-only` is absolutely positioned)
+  escapes its clipping unless the container is `position: relative`, which caused page-level
+  horizontal overflow on mobile. The table wrapper is now `relative`.
+
 ## Limitations
 
 - Four pages and a small API exist to demonstrate structure, components and data flow.
 - The Table component has no sorting or pagination, and there is no toast component.
 - No end-to-end tests, CI pipeline or container setup yet.
 - The demo store is in-memory only (see above). Two browser tabs share it; two server instances would not.
-- The task list is fetched on the client, so there is no server-rendered data on `/tasks`.
+- Firefox E2E could not be run on the development machine (Playwright's Firefox build fails to
+  start on macOS 27.2 with "Could not find profile folder"). The project is configured and is
+  intended for CI; WebKit and Chromium were run. WebKit skips the Tab-to-skip-link check because
+  Safari does not Tab to links by default.
+- No real-device, screen-reader or real-network testing, and no Lighthouse or Core Web Vitals
+  field data.
+- The in-memory store is single-process: `/tasks` server prefetch and the API see the same data
+  only because they share one server instance.
 - No security headers or performance measurements yet.
 
 ## Licence

@@ -1,8 +1,13 @@
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Alert, Container } from "@/components/ui";
+import { Alert } from "@/components/ui/alert";
+import { Container } from "@/components/ui/container";
 import { TasksSkeleton, TasksWorkspace } from "@/features/tasks";
+import { taskListQuerySchema } from "@/features/tasks/schemas";
+import { prefetchTaskList } from "@/features/tasks/server/prefetch";
+import { getQueryClient } from "@/lib/query/server";
 
 export const metadata: Metadata = {
   title: "Tasks",
@@ -10,7 +15,13 @@ export const metadata: Metadata = {
     "A typed API client, TanStack Query, React Hook Form and URL state in a task manager demo.",
 };
 
-export default function TasksPage() {
+// The list depends on the URL and on mutable server data, so it is rendered per
+// request. Reading `searchParams` would opt in implicitly; stating it documents intent.
+export const dynamic = "force-dynamic";
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default function TasksPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Container className="space-y-8">
       <header className="space-y-3">
@@ -26,10 +37,25 @@ export default function TasksPage() {
         </Alert>
       </header>
 
-      {/* useSearchParams requires a Suspense boundary in statically rendered pages. */}
+      {/* The shell above streams immediately; only the data-dependent part suspends. */}
       <Suspense fallback={<TasksSkeleton />}>
-        <TasksWorkspace />
+        <TasksData searchParams={searchParams} />
       </Suspense>
     </Container>
+  );
+}
+
+/** Server Component: prefetch on the server, hydrate the client cache. */
+async function TasksData({ searchParams }: { searchParams: SearchParams }) {
+  // Same parser the client uses for the URL, so both sides derive the same cache key.
+  const query = taskListQuerySchema.parse(await searchParams);
+
+  const queryClient = getQueryClient();
+  await prefetchTaskList(queryClient, query);
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <TasksWorkspace />
+    </HydrationBoundary>
   );
 }

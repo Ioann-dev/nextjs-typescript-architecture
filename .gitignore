@@ -8,6 +8,8 @@ next-env.d.ts
 
 # testing
 coverage/
+playwright-report/
+test-results/
 
 # build and tooling artifacts
 *.tsbuildinfo

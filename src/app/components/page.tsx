@@ -26,6 +26,9 @@ const sections = [
   { id: "data", label: "Table" },
 ] as const;
 
+// Fully static: prerendered at build time, served from the CDN/cache, no per-request work.
+export const dynamic = "force-static";
+
 export default function ComponentsPage() {
   return (
     <Container className="space-y-14">

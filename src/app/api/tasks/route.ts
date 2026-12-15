@@ -11,6 +11,10 @@ import {
 } from "@/features/tasks/server/task-store";
 import { taskInputSchema, taskListQuerySchema } from "@/features/tasks/schemas";
 
+// Mutable, per-request data: never cached, never prerendered. Responses also send
+// `Cache-Control: no-store` so intermediaries and the browser do not cache them either.
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request): Promise<Response> {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   // The schema falls back to defaults per field, so this parse cannot fail.

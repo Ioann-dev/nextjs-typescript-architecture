@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 
-import { Alert, Button, Dialog, DialogContent } from "@/components/ui";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { Task } from "@/features/tasks/schemas";
 
 interface DeleteTaskDialogProps {
-  task: Task | null;
+  task: Task;
   onConfirm: (task: Task) => Promise<void>;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
 }
 
-export function DeleteTaskDialog({
+export default function DeleteTaskDialog({
   task,
   onConfirm,
   onClose,
@@ -28,7 +30,7 @@ export function DeleteTaskDialog({
   }
 
   async function confirm() {
-    if (!task || pending) return; // Guards against double activation.
+    if (pending) return; // Guards against double activation.
     setPending(true);
     setError(null);
     try {
@@ -43,30 +45,28 @@ export function DeleteTaskDialog({
   }
 
   return (
-    <Dialog open={task !== null} onOpenChange={(open) => !open && close()}>
-      {task ? (
-        <DialogContent
-          title="Delete this task?"
-          {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
-          description={`“${task.title}” will be permanently removed from the demo list.`}
-          footer={
-            <>
-              <Button variant="ghost" onClick={close} disabled={pending}>
-                Cancel
-              </Button>
-              <Button variant="danger" onClick={confirm} loading={pending}>
-                Delete task
-              </Button>
-            </>
-          }
-        >
-          {error ? (
-            <Alert variant="danger" title="Delete failed">
-              {error}
-            </Alert>
-          ) : null}
-        </DialogContent>
-      ) : null}
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent
+        title="Delete this task?"
+        {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
+        description={`“${task.title}” will be permanently removed from the demo list.`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={close} disabled={pending}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={confirm} loading={pending}>
+              Delete task
+            </Button>
+          </>
+        }
+      >
+        {error ? (
+          <Alert variant="danger" title="Delete failed">
+            {error}
+          </Alert>
+        ) : null}
+      </DialogContent>
     </Dialog>
   );
 }

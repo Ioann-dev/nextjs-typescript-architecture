@@ -1,4 +1,4 @@
-import type { BadgeVariant } from "@/components/ui";
+import type { BadgeVariant } from "@/components/ui/badge";
 import type { TaskPriority, TaskSortField, TaskStatus } from "@/features/tasks/schemas";
 
 export const statusLabels: Record<TaskStatus, string> = {
