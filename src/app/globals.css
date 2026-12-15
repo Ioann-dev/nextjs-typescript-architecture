@@ -1,61 +1,214 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens
+ * -------------
+ * Semantic tokens are CSS custom properties, so a theme is just a different set
+ * of values. Components reference semantic names (e.g. `bg-surface`), never raw
+ * colours. Themes:
+ *   - no data-theme attribute  -> follows the operating system
+ *   - data-theme="light|dark"  -> explicit user choice
+ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #1c1f24;
-  --muted: #565d68;
-  --surface: #f5f6f8;
-  --border: #d8dce2;
-  --accent: #1d4ed8;
+  color-scheme: light;
+
+  /* Surfaces and text */
+  --background: #fafaf9;
+  --foreground: #1a2120;
+  --muted: #55605e;
+  --surface: #ffffff;
+  --surface-subtle: #f1f3f2;
+  --border: #d5dbd9;
+  --border-strong: #7a8885;
+
+  /* Brand */
+  --accent: #0f6560;
+  --accent-hover: #0b4f4b;
   --accent-foreground: #ffffff;
+  --accent-subtle: #dff1ef;
+  --accent-subtle-foreground: #0b4f4b;
+
+  /* Status */
+  --success: #17653a;
+  --success-subtle: #def3e5;
+  --warning: #7a4b00;
+  --warning-subtle: #fbecc8;
+  --danger: #b3261e;
+  --danger-subtle: #fbe3e1;
+  --info: #1d4e89;
+  --info-subtle: #e0ecf9;
+
+  /* Focus */
+  --ring: #0f6560;
+  --ring-offset: #fafaf9;
+
+  /* Elevation */
+  --shadow-color: 160 20% 10%;
+  /* Overlay */
+  --overlay: rgb(10 16 15 / 0.55);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f1216;
-    --foreground: #e8eaee;
-    --muted: #a3aab5;
-    --surface: #171b21;
-    --border: #2b323b;
-    --accent: #7aa2ff;
-    --accent-foreground: #0f1216;
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --background: #0d1211;
+    --foreground: #e6ebea;
+    --muted: #9aa7a4;
+    --surface: #151c1b;
+    --surface-subtle: #1c2524;
+    --border: #2c3836;
+    --border-strong: #5d6d6a;
+
+    --accent: #5fd0c8;
+    --accent-hover: #86e0d9;
+    --accent-foreground: #06201e;
+    --accent-subtle: #123532;
+    --accent-subtle-foreground: #9be6e0;
+
+    --success: #6fd197;
+    --success-subtle: #12301e;
+    --warning: #f0c060;
+    --warning-subtle: #35280a;
+    --danger: #ff8f86;
+    --danger-subtle: #3d1512;
+    --info: #8fc0f5;
+    --info-subtle: #142a44;
+
+    --ring: #5fd0c8;
+    --ring-offset: #0d1211;
+
+    --shadow-color: 0 0% 0%;
+    --overlay: rgb(0 0 0 / 0.65);
   }
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0d1211;
+  --foreground: #e6ebea;
+  --muted: #9aa7a4;
+  --surface: #151c1b;
+  --surface-subtle: #1c2524;
+  --border: #2c3836;
+  --border-strong: #5d6d6a;
+
+  --accent: #5fd0c8;
+  --accent-hover: #86e0d9;
+  --accent-foreground: #06201e;
+  --accent-subtle: #123532;
+  --accent-subtle-foreground: #9be6e0;
+
+  --success: #6fd197;
+  --success-subtle: #12301e;
+  --warning: #f0c060;
+  --warning-subtle: #35280a;
+  --danger: #ff8f86;
+  --danger-subtle: #3d1512;
+  --info: #8fc0f5;
+  --info-subtle: #142a44;
+
+  --ring: #5fd0c8;
+  --ring-offset: #0d1211;
+
+  --shadow-color: 0 0% 0%;
+  --overlay: rgb(0 0 0 / 0.65);
+}
+
 @theme inline {
+  /* Colours */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-subtle-foreground: var(--accent-subtle-foreground);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+
+  /* Typography: a modular scale with paired line heights */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.625rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1.1;
+
+  /* Spacing: Tailwind derives every p-*, m-*, gap-* utility from this 4px base */
+  --spacing: 0.25rem;
+
+  /* Radius and shadows */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.08);
+  --shadow-md: 0 4px 12px hsl(var(--shadow-color) / 0.1);
+  --shadow-lg: 0 16px 40px hsl(var(--shadow-color) / 0.18);
 }
 
 @layer base {
   html {
-    color-scheme: light dark;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    line-height: 1.6;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
     -webkit-font-smoothing: antialiased;
   }
 
+  /* One consistent, high-contrast focus indicator for every focusable element. */
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
+    border-radius: var(--radius-sm);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    *::before,
+    *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }

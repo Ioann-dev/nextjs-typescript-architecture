@@ -6,6 +6,7 @@ export interface NavigationItem {
 export const navigation: readonly NavigationItem[] = [
   { href: "/", label: "Home" },
   { href: "/architecture", label: "Architecture" },
+  { href: "/components", label: "Components" },
 ];
 
 export const siteDescription =
