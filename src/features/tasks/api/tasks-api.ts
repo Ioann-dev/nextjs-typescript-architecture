@@ -27,14 +27,6 @@ export const tasksApi = {
     });
   },
 
-  get(id: string, signal?: AbortSignal): Promise<Task> {
-    return client.request({
-      path: `/tasks/${encodeURIComponent(id)}`,
-      schema: taskSchema,
-      signal,
-    });
-  },
-
   create(input: TaskInput, signal?: AbortSignal): Promise<Task> {
     return client.request({
       method: "POST",
@@ -63,5 +55,3 @@ export const tasksApi = {
     });
   },
 };
-
-export type TasksApi = typeof tasksApi;

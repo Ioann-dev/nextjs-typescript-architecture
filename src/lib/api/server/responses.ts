@@ -45,6 +45,54 @@ export function validationError(error: ZodError): Response {
   );
 }
 
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * Defence in depth against cross-site request forgery. The API has no cookies or
+ * sessions, and the JSON content-type requirement already forces a CORS preflight, but
+ * browsers say where a request came from, so a clearly cross-site mutation is refused.
+ *
+ * `Sec-Fetch-Site` is authoritative where sent; `Origin` is the fallback. Requests with
+ * neither header (curl, server-to-server, tests) are not browser-initiated and pass.
+ * Behind a reverse proxy, make sure the `Host` the app sees matches the public origin.
+ */
+export function rejectCrossOrigin(request: Request): Response | null {
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite) {
+    return fetchSite === "same-origin" || fetchSite === "none"
+      ? null
+      : errorResponse(403, "cross_origin", "Cross-origin requests are not allowed.");
+  }
+
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return errorResponse(403, "cross_origin", "Cross-origin requests are not allowed.");
+  }
+  return null;
+}
+
+/**
+ * Wraps a Route Handler with the guards every endpoint needs: refuses cross-site
+ * mutations and turns any unexpected exception into a uniform JSON 500. The message is
+ * generic on purpose: internal error details must never reach the client.
+ */
+export function withApiGuards<Args extends unknown[]>(
+  handler: (request: Request, ...rest: Args) => Promise<Response>,
+): (request: Request, ...rest: Args) => Promise<Response> {
+  return async (request, ...rest) => {
+    try {
+      if (MUTATING_METHODS.has(request.method)) {
+        const blocked = rejectCrossOrigin(request);
+        if (blocked) return blocked;
+      }
+      return await handler(request, ...rest);
+    } catch (error) {
+      console.error("[api] unhandled error", error);
+      return errorResponse(500, "internal_error", "An unexpected error occurred.");
+    }
+  };
+}
+
 export type BodyResult = { ok: true; data: unknown } | { ok: false; response: Response };
 
 /** Reads a bounded JSON body, rejecting wrong content types, oversize and malformed input. */
@@ -57,6 +105,15 @@ export async function readJsonBody(request: Request): Promise<BodyResult> {
         "unsupported_media_type",
         "Content-Type must be application/json.",
       ),
+    };
+  }
+
+  // Reject on the declared size first so an oversized body is not read into memory.
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return {
+      ok: false,
+      response: errorResponse(413, "payload_too_large", "The request body is too large."),
     };
   }
 

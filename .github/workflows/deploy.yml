@@ -1,0 +1,66 @@
+name: Deploy (manual, optional)
+
+# Nothing deploys automatically. This workflow only runs when started by hand, and its
+# final job is disabled until the repository owner opts in. It needs no paid service:
+# it validates the commit, builds it, and publishes the build output as an artifact.
+# See "Deployment" in the README for how to enable a real deployment target.
+on:
+  # Run it from the branch or tag you want to release (Actions tab > Run workflow).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.workflow }}
+  cancel-in-progress: false # never interrupt a deployment half-way
+
+jobs:
+  verify:
+    name: Verify (same checks as CI)
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Build release artifact
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm check:bundle
+      - name: Assemble release bundle
+        run: tar -czf release.tgz .next package.json pnpm-lock.yaml next.config.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.sha }}
+          path: release.tgz
+          retention-days: 30
+
+  deploy:
+    name: Deploy
+    needs: package
+    # Disabled by default. Enable by setting the repository variable DEPLOY_ENABLED=true
+    # and replacing the placeholder step below with your provider's deploy action.
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Configure required reviewers on this environment to gate production deployments.
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ github.sha }}
+      - name: Deploy
+        run: |
+          echo "DEPLOY_ENABLED is set but no deployment target is configured." >&2
+          echo "Replace this step with your provider's deploy action." >&2
+          exit 1

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import "@/lib/zod-config";
+
 export type ApiErrorKind =
   /** The server answered with a non-2xx status. */
   | "http"

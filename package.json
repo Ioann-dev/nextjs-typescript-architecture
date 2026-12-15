@@ -20,7 +20,10 @@
     "test:watch": "vitest",
     "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "test:e2e": "playwright test",
-    "measure": "node scripts/measure.mjs"
+    "measure": "node scripts/measure.mjs",
+    "test:coverage": "vitest run --coverage",
+    "check:bundle": "node scripts/check-bundles.mjs",
+    "check:leaks": "node scripts/check-leaks.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.17",
@@ -47,6 +50,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
     "eslint-config-prettier": "^10.2.0",

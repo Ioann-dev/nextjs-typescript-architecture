@@ -10,6 +10,7 @@ import {
 
 import { TASK_LIST_STALE_TIME_MS } from "@/features/tasks/api/cache-policy";
 import { taskKeys } from "@/features/tasks/api/query-keys";
+import { applyTaskPatch } from "@/features/tasks/lib/apply-patch";
 import { tasksApi } from "@/features/tasks/api/tasks-api";
 import type {
   Task,
@@ -27,13 +28,6 @@ export function useTasksQuery(query: TaskListQuery) {
     staleTime: TASK_LIST_STALE_TIME_MS,
     // Keep showing the previous page while the next one loads: no skeleton flash.
     placeholderData: keepPreviousData,
-  });
-}
-
-export function useTaskQuery(id: string) {
-  return useQuery({
-    queryKey: taskKeys.detail(id),
-    queryFn: ({ signal }) => tasksApi.get(id, signal),
   });
 }
 
@@ -68,7 +62,7 @@ interface UpdateVariables {
 
 type ListSnapshot = [readonly unknown[], TaskListResponse | undefined][];
 
-/** Applies a patch to a cached task without touching ordering or pagination. */
+/** Applies a patch to one task in a cached list without touching ordering or pagination. */
 export function applyPatchToList(
   list: TaskListResponse,
   id: string,
@@ -77,15 +71,7 @@ export function applyPatchToList(
   return {
     ...list,
     items: list.items.map((task) =>
-      task.id === id
-        ? {
-            ...task,
-            title: patch.title ?? task.title,
-            description: patch.description ?? task.description,
-            status: patch.status ?? task.status,
-            priority: patch.priority ?? task.priority,
-          }
-        : task,
+      task.id === id ? applyTaskPatch(task, patch) : task,
     ),
   };
 }

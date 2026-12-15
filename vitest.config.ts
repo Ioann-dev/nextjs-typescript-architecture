@@ -22,5 +22,21 @@ export default defineConfig({
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "lcov", "json-summary", "html"],
+      reportsDirectory: "./coverage",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/test/**", // test helpers
+        "src/**/*.d.ts",
+        "src/**/index.ts", // barrel re-exports contain no logic
+        "src/features/component-showcase/**", // demo pages, exercised by E2E
+        "src/app/**/layout.tsx",
+        "src/app/**/page.tsx",
+        "src/app/global-error.tsx",
+      ],
+    },
   },
 });

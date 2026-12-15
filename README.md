@@ -9,17 +9,18 @@ and configuration values are synthetic.
 
 ## Status
 
-The project is built in phases. **Phases 1 to 4 (foundation, design system, typed API, forms and state, and
-server-side architecture and performance) are complete.** Later phases are planned but not implemented.
+The project is built in phases. **Phases 1 to 5 (foundation, design system, typed API, forms and state,
+server-side architecture and performance, and CI/CD with security hardening) are
+complete.** Later phases are planned but not implemented.
 
-| Phase | Scope                                                | State       |
-| ----- | ---------------------------------------------------- | ----------- |
-| 1     | Foundation and architecture                          | Done        |
-| 2     | Design system and reusable UI components             | Done        |
-| 3     | Typed API integration, forms and state management    | Done        |
-| 4     | Server-side architecture, rendering, performance     | Done        |
-| 5     | Unit, integration and end-to-end testing             | Not started |
-| 6     | Docker, GitHub Actions and engineering documentation | Not started |
+| Phase | Scope                                             | State       |
+| ----- | ------------------------------------------------- | ----------- |
+| 1     | Foundation and architecture                       | Done        |
+| 2     | Design system and reusable UI components          | Done        |
+| 3     | Typed API integration, forms and state management | Done        |
+| 4     | Server-side architecture, rendering, performance  | Done        |
+| 5     | CI/CD, security hardening, reliability and QA     | Done        |
+| 6     | Docker and final documentation                    | Not started |
 
 ## Technology stack
 
@@ -50,20 +51,40 @@ pnpm dev                     # http://localhost:3000
 
 ### Scripts
 
-| Script              | Purpose                                                                   |
-| ------------------- | ------------------------------------------------------------------------- |
-| `pnpm dev`          | Start the development server                                              |
-| `pnpm build`        | Create a production build                                                 |
-| `pnpm start`        | Serve the production build                                                |
-| `pnpm lint`         | Run ESLint                                                                |
-| `pnpm format`       | Format all files with Prettier                                            |
-| `pnpm format:check` | Verify formatting without writing                                         |
-| `pnpm typecheck`    | Run the TypeScript compiler without emitting                              |
-| `pnpm test`         | Run the test suite once                                                   |
-| `pnpm test:e2e`     | Playwright end-to-end and accessibility tests (builds and serves the app) |
-| `pnpm measure`      | Load-behaviour measurement against a running server (see Performance)     |
-| `pnpm test:watch`   | Run tests in watch mode                                                   |
-| `pnpm verify`       | Lint, format check, typecheck, tests and build                            |
+| Script               | Purpose                                                                   |
+| -------------------- | ------------------------------------------------------------------------- |
+| `pnpm dev`           | Start the development server                                              |
+| `pnpm build`         | Create a production build                                                 |
+| `pnpm start`         | Serve the production build                                                |
+| `pnpm lint`          | Run ESLint                                                                |
+| `pnpm format`        | Format all files with Prettier                                            |
+| `pnpm format:check`  | Verify formatting without writing                                         |
+| `pnpm typecheck`     | Run the TypeScript compiler without emitting                              |
+| `pnpm test`          | Run the unit and integration suite once                                   |
+| `pnpm test:coverage` | Same, with coverage report and enforced thresholds                        |
+| `pnpm check:bundle`  | Scan the production build for server-only content and source maps         |
+| `pnpm check:leaks`   | Browser memory-leak probe against a running server (informational)        |
+| `pnpm test:e2e`      | Playwright end-to-end and accessibility tests (builds and serves the app) |
+| `pnpm measure`       | Load-behaviour measurement against a running server (see Performance)     |
+| `pnpm test:watch`    | Run tests in watch mode                                                   |
+| `pnpm verify`        | Lint, format check, typecheck, tests and build                            |
+
+### Running every validation locally
+
+```bash
+pnpm install --frozen-lockfile        # exact, reproducible dependencies
+pnpm lint                             # ESLint, including architectural boundary rules
+pnpm format:check                     # Prettier
+pnpm typecheck                        # strict TypeScript
+pnpm test:coverage                    # unit + integration tests with coverage thresholds
+pnpm build && pnpm check:bundle       # production build, then client-bundle leak scan
+pnpm audit --audit-level=high         # dependency advisories
+pnpm exec playwright install --with-deps chromium firefox webkit   # once
+pnpm test:e2e                         # E2E, accessibility, security headers, responsive
+```
+
+`pnpm verify` runs lint, format, typecheck, tests and build in one go. The commands above are
+the same ones CI runs. Node.js 24 is the version CI uses (`.nvmrc`); 22.12 or newer is required.
 
 ## Architecture
 
@@ -326,6 +347,143 @@ Handlers use. The server validates every mutation again regardless of the client
   region instead of falling back to `<body>`.
 - Outcomes are announced through a persistent `aria-live` region.
 
+## Security
+
+This project is an unauthenticated demo with in-memory storage. The measures below are real, but
+**it is not production-grade security** and must not be deployed with real data as it stands.
+The vulnerability reporting process is in [SECURITY.md](SECURITY.md).
+
+### HTTP security headers
+
+Set in `next.config.ts` from a pure, unit-tested module (`src/config/security-headers.ts`).
+
+| Header                                   | Purpose                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| `Content-Security-Policy` (production)   | Baseline policy, see below                                           |
+| `Strict-Transport-Security` (production) | Pin HTTPS; ignored over plain HTTP, so harmless on localhost         |
+| `X-Content-Type-Options: nosniff`        | Never execute a mislabelled response as script or style (all assets) |
+| `X-Frame-Options: DENY`                  | Clickjacking (also `frame-ancestors 'none'` in the CSP)              |
+| `Referrer-Policy`                        | `strict-origin-when-cross-origin`                                    |
+| `Permissions-Policy`                     | Camera, microphone, geolocation, payment, USB disabled               |
+| `Cross-Origin-Resource-Policy`           | `same-origin`: other sites cannot embed responses                    |
+| `X-Powered-By` removed                   | No framework banner                                                  |
+
+Static assets (`/_next/static/*`) receive only `nosniff`. Sending the full set on every script and
+stylesheet added about 640 bytes per response (5 to 8 kB per page load) for no benefit.
+
+**Content-Security-Policy and Next.js.** The policy restricts `default-src`, `connect-src`,
+`img-src` and `font-src` to the same origin (plus the API origin if it is configured elsewhere),
+and sets `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` and `frame-ancestors 'none'`.
+It **does allow inline scripts** (`'unsafe-inline'`), so it would not stop an injected inline
+script. A strict, nonce-based policy needs a new nonce per request, which forces every page to
+render per request and would undo the static rendering of `/`, `/architecture` and `/components`;
+hash-based policies do not work because Next.js inlines page-specific payloads. This is a deliberate
+trade-off: the primary XSS defence is that React escapes all rendered text and the app never
+injects user content as HTML. Moving to nonces is the upgrade path if static pages are given up.
+The policy contains no `'unsafe-eval'`, which required one fix: Zod 4 probes for `new Function()`
+and logged a CSP violation on every page that parsed a schema, so the JIT is disabled in the
+browser only (`src/lib/zod-config.ts`). An E2E test fails on any CSP violation or console error.
+
+**Deliberately not set: `Cross-Origin-Opener-Policy`.** It was implemented and then removed
+after a same-machine A/B measurement showed it delayed first contentful paint by about 24 ms
+(headless Chromium, cold navigation), with every other header costing nothing measurable. This
+app opens no popups and uses no opener or cross-origin-isolation APIs. Add it if that changes.
+
+### API hardening
+
+- Every body is validated with the same Zod schemas the forms use; unknown fields are stripped,
+  so clients cannot set `id`, `createdAt` or `updatedAt` (mass assignment), and prototype-pollution
+  payloads are ignored. All of this is covered by tests.
+- Status codes: 400 malformed JSON, 403 cross-site mutation, 404, 409 store full, 413 too large,
+  415 wrong content type, 422 validation (with per-field messages), 500 unexpected.
+- Bodies are limited to 10 kB and rejected on the declared `Content-Length` before being read.
+  List queries are bounded (search 100 characters, page sizes 5/10/20, page at most 10,000).
+- Mutations carrying a cross-site `Sec-Fetch-Site` or a foreign `Origin` are refused. The API has no
+  cookies or sessions and requires a JSON content type (forcing a CORS preflight), so this is defence
+  in depth. Behind a reverse proxy the `Host` the app sees must match the public origin.
+- Unexpected exceptions become a uniform JSON 500 with a generic message; details are logged on
+  the server only. A test confirms an error message containing a "password" does not reach the response.
+- IDs are matched against `^[\w-]{1,64}$`, and responses are `no-store`.
+
+### Data exposure and configuration
+
+- Server configuration lives in a `server-only` module, so importing it from a Client Component
+  fails the build. `pnpm check:bundle` additionally scans the built client assets and fails if
+  server env var names, the in-memory store, seed data, or any source map appear; it is proven to
+  fail on injected leaks and runs in CI.
+- Only `NEXT_PUBLIC_*` values are inlined into the browser, and they are validated.
+  `.env`, `.env.*` (except `.env.example`), keys and certificates are git-ignored; `.env.example`
+  holds synthetic values only. A scan of the tracked files found no credentials.
+- The one `dangerouslySetInnerHTML` renders a constant theme-initialisation script, never user data.
+  A browser test stores markup in a task title and verifies it is displayed as text and never runs.
+- `LOG_LEVEL` is validated server configuration that nothing currently reads; it is kept as an
+  example of typed server config.
+
+### Supply chain
+
+- Lockfile is committed and installed with `--frozen-lockfile` everywhere. Third-party GitHub
+  Actions are pinned to full commit SHAs. Dependabot proposes npm and Actions updates weekly.
+- CI runs `pnpm audit --audit-level=high`, GitHub dependency review on pull requests, and CodeQL.
+  At the time of writing `pnpm audit` reported no known vulnerabilities.
+
+### Known gaps
+
+No authentication or authorisation, no rate limiting, no persistent or shared storage, no audit
+logging, no CSRF tokens (not needed without cookies), an inline-script-permitting CSP, and no HSTS
+preload. Anyone who can reach the server can read and change every task.
+
+## Continuous integration
+
+| Workflow       | Trigger                       | What it does                                                                   |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------ |
+| `ci.yml`       | push to `main`, pull requests | lint, format, types; tests with coverage; build + bundle scan; E2E per browser |
+| `security.yml` | PRs, `main`, weekly           | `pnpm audit`, dependency review (PRs), CodeQL                                  |
+| `deploy.yml`   | manual only                   | reuses `ci.yml`, builds a release artifact; the deploy job is disabled         |
+
+Design points:
+
+- **Reproducible:** Node from `.nvmrc`, pnpm version taken from `packageManager`, lockfile installed with
+  `--frozen-lockfile`, pnpm store and Playwright browsers cached, `.next/cache` cached per source hash.
+- **Least privilege:** every workflow defaults to `contents: read`; only the CodeQL job also gets
+  `security-events: write`. Actions are pinned by SHA.
+- **Controlled:** one run per ref (pull-request runs are cancelled when superseded, `main` runs are not),
+  a timeout on every job, and `fail-fast: false` so a failing browser does not hide the others.
+- **Diagnosable:** E2E failures upload the Playwright report, traces and screenshots; the coverage
+  report is always uploaded.
+- **Gates:** coverage thresholds, the bundle scan, the audit and the architectural lint rules all
+  fail the build.
+
+**What was and was not verified.** The workflows have **not been run on GitHub**: no remote exists for
+this work and nothing has been pushed. What was done instead: the YAML and its structure were checked
+by a script (pins, permissions, timeouts, injection patterns), every pinned SHA was confirmed to
+exist upstream, and the exact CI commands were run for all three browsers in a clean Linux
+container (Debian, Node 24, fresh `pnpm install --frozen-lockfile`, `playwright install --with-deps`).
+Differences from GitHub's runners (Ubuntu image, caching actions, permissions) are only
+exercised once the workflows run there.
+
+### Deployment (optional)
+
+Nothing deploys automatically and no paid service is required. `deploy.yml` is started by hand from the
+Actions tab, re-runs the CI checks, builds, and uploads a release artifact. Its `deploy` job is skipped
+unless the repository variable `DEPLOY_ENABLED` is `true`, and when enabled it deliberately fails until
+the placeholder step is replaced with a provider's deploy action. Use a protected `production`
+environment with required reviewers. Remember the demo store is in-memory and unauthenticated (see
+Security) before exposing it anywhere.
+
+## Quality gates
+
+- **Coverage** (`pnpm test:coverage`, V8): 96.1% statements, 92.3% branches, 92.7% functions and 96.3%
+  lines at the time of writing, with enforced floors of 93 / 88 / 88 / 93. Excluded from the measure:
+  tests and test helpers, barrel re-exports, route pages and layouts, the component showcase demos
+  (covered by E2E) and `global-error.tsx`. Coverage shows which lines run, not whether assertions are
+  meaningful; the new tests assert behaviour rather than rendering.
+- **Architectural boundaries** are ESLint errors: `lib` depends on nothing above it, `config` and shared
+  `components` never import features or routes, features never import routes or each other, and the
+  tasks code may not import the `@/components/ui` barrel. All are proven to fire on a deliberate violation.
+- **Dead code and duplication review:** an unused hook and API wrapper (`useTaskQuery`, `tasksApi.get`)
+  were removed, and the patch-merge logic that existed on both server and client now lives in one tested
+  function (`applyTaskPatch`). Remaining exports used only by their own file are types and constants.
+
 ## Testing
 
 ```bash
@@ -353,14 +511,48 @@ pnpm test:e2e                                          # builds, serves and runs
 ```
 
 Playwright tests in `e2e/` run against the production build in Chromium, Firefox and WebKit.
-They cover server-rendered HTML and hydration (no duplicate request, no hydration errors),
-URL state, create/edit/delete, keyboard and focus behaviour, failure injection (optimistic
-rollback, failed create, delete and refresh, field-level server errors, slow responses), theme
-persistence, responsive overflow at three viewports in both themes, and an axe-core audit
-(WCAG 2.0 to 2.2 A/AA) of every page, plus the open dialogs and the empty state, in both themes.
-The server store is shared, so each test creates and removes its own uniquely named data through
-the API. Automated audits find only a subset of accessibility problems; they do not replace
-manual testing with assistive technology.
+They cover:
+
+- **Rendering and hydration:** rows present in the server HTML, no duplicate list request on load,
+  no hydration errors, fresh data after a reload.
+- **Workflows:** URL state (search, filter, sort, pagination, Back/Forward, shared and malformed URLs),
+  create, edit, delete, inline status changes, keyboard-only use and focus return.
+- **Failure and recovery:** optimistic rollback observed in a real browser, failed create, delete and
+  refresh, field-level server errors, slow responses, unknown routes.
+- **Request efficiency:** exactly one list request per filter change, one per debounced search, none when
+  returning to a cached view.
+- **Security:** headers on pages, assets and the API, zero CSP violations and console errors across every
+  page and interaction, markup in user input never executing, cross-site mutations refused, structured
+  errors without stack traces.
+- **Accessibility:** an axe-core audit (WCAG 2.0 to 2.2 A/AA) of every page, plus open dialogs, error
+  states and the empty state, in light and dark; landmarks, one `h1`, and the skip link.
+- **Responsive:** no horizontal page overflow at 375, 768 and 1280 px in both themes.
+
+**The accessibility audit is itself tested.** `e2e/axe-detection.spec.ts` feeds the same audit helper
+isolated HTML fixtures that each break one rule (missing alt text, unnamed button, unlabelled input,
+low contrast, missing `lang`, empty link, invalid ARIA, disabled zoom) and asserts the expected rule is
+reported, plus a correct fixture that must report nothing. A passing page audit therefore means
+something. Automated audits find only a subset of accessibility problems and do not replace manual
+testing with assistive technology.
+
+The server store is shared, so each test creates and removes its own uniquely named data through the API.
+
+### Browser matrix
+
+| Browser  | Linux (CI configuration) | macOS (development machine) |
+| -------- | ------------------------ | --------------------------- |
+| Chromium | all tests                | all tests                   |
+| WebKit   | all tests                | all tests except 4 (below)  |
+| Firefox  | all tests                | **cannot start** (below)    |
+
+- **Firefox on macOS.** Playwright's Firefox 162 build exits immediately with "Could not find profile
+  folder", even when launched by hand with an empty default profile, a profile in `$HOME` or
+  `MOZ_HEADLESS`. The bundle is complete, so this is that build failing on macOS 27.2.1, not the
+  project's configuration. Firefox is exercised on Linux, which is also where CI runs it.
+- **The 4 skipped WebKit tests** ("skip link is the first Tab stop", one per page) are skipped only on
+  macOS: Safari and its WebKit build do not Tab to links unless the user enables it (Option+Tab). The
+  Linux WebKit build does Tab to links and runs them. A portable test (focus the skip link, check it
+  becomes visible, activate it, check focus moves to the content) runs in every browser and platform.
 
 ## Performance
 
@@ -395,6 +587,32 @@ does the data work before sending the list. Nothing here was measured on a real 
 
 The shared framework runtime (React and Next.js) is about 140 kB compressed on every route;
 `next experimental-analyze` is the tool used to inspect module sizes.
+
+### Verification after the security work
+
+Header and validation changes can quietly cost performance, so Phase 4's numbers were re-checked by
+building the committed Phase 4 code next to the current code and measuring both, interleaved, three
+rounds each, on the same machine.
+
+- **The first A/B showed a regression**: first paint on the static `/` page went from 24 ms to 52 ms
+  with identical JavaScript. Stripping headers one at a time in the browser isolated
+  `Cross-Origin-Opener-Policy` as the cause (about 24 ms); CSP, HSTS and CORP cost nothing measurable.
+  It was removed (see Security).
+- **JavaScript transfer grew 5 to 8 kB per route.** The application bundle analysis was unchanged;
+  the extra bytes were 638 bytes of security headers on each of 8 to 13 script responses (the
+  prediction matched the measurement to 0.1 kB). Static assets now receive only `nosniff`.
+- **After both fixes, Phase 5 matches Phase 4**: first paint 24 / 32 / 32 to 36 ms and rows in the DOM at
+  about 25 ms for `/`, `/components` and `/tasks`; `/tasks` initial JavaScript 198.2 kB against 197.7 kB; no
+  list request on load. Local, single-machine numbers, not production claims.
+- **Memory.** `pnpm check:leaks` repeats open/close dialog, filter, paginate and search 240 times and
+  compares forced-GC snapshots: attached DOM elements (214) and event listeners (517) did not change.
+  JS heap rose about 18%, with growth slowing as iterations increase (12.5% at 60, 18.3% at 240); the
+  cause was not isolated, so this is reported as observed rather than as proven bounded. The raw node
+  count growth seen in early runs was traced to Playwright's own `selectOption` handles: the same
+  interaction driven from inside the page left it unchanged.
+- **Cancellation and timeouts** are tested: an in-flight request is aborted when filters change or the
+  page unmounts, a server that never answers surfaces a recoverable error after the client timeout, and
+  the debounce timer is cleared on unmount.
 
 ## Engineering decisions
 
@@ -439,21 +657,35 @@ The shared framework runtime (React and Next.js) is about 140 kB compressed on e
   escapes its clipping unless the container is `position: relative`, which caused page-level
   horizontal overflow on mobile. The table wrapper is now `relative`.
 
+### Phase 5 notes
+
+- **Pinned actions over tags.** SHAs cannot be retargeted by an upstream tag move; Dependabot keeps them
+  current. The cost is less readable workflow files (the version is in a comment).
+- **Each E2E job builds the app.** Simple and isolated, at the price of three builds per run; the
+  `.next/cache` cache reduces it. A shared build artifact is the optimisation if CI time matters.
+- **Playwright's `use` callback** is named `provide` in the fixtures to avoid a false positive from React's
+  hooks lint rule, rather than disabling the rule.
+- **An unpinned tool was not run.** Ad-hoc checks (`knip`, a containerised `actionlint`) were not
+  executed, so dead code and workflow syntax were checked with local scripts instead.
+
 ## Limitations
 
 - Four pages and a small API exist to demonstrate structure, components and data flow.
 - The Table component has no sorting or pagination, and there is no toast component.
-- No end-to-end tests, CI pipeline or container setup yet.
+- No container setup yet (planned for Phase 6).
 - The demo store is in-memory only (see above). Two browser tabs share it; two server instances would not.
-- Firefox E2E could not be run on the development machine (Playwright's Firefox build fails to
-  start on macOS 27.2 with "Could not find profile folder"). The project is configured and is
-  intended for CI; WebKit and Chromium were run. WebKit skips the Tab-to-skip-link check because
-  Safari does not Tab to links by default.
+- GitHub Actions workflows have not run on GitHub; they were validated structurally and their commands run
+  in a Linux container (see Continuous integration). Firefox cannot start on the macOS development
+  machine and was verified on Linux only.
 - No real-device, screen-reader or real-network testing, and no Lighthouse or Core Web Vitals
   field data.
 - The in-memory store is single-process: `/tasks` server prefetch and the API see the same data
   only because they share one server instance.
-- No security headers or performance measurements yet.
+- Security is a demonstration baseline, not production-grade: no authentication, no rate limiting, and a CSP that
+  still permits inline scripts (see Security).
+- JS heap grows slowly under repeated interaction (about 18% after 240 cycles, decelerating); the cause was not
+  isolated.
+- The `LOG_LEVEL` server variable is validated but not used by any code.
 
 ## Licence
 

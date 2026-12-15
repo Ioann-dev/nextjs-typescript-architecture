@@ -1,5 +1,6 @@
 import "server-only";
 
+import { applyTaskPatch } from "@/features/tasks/lib/apply-patch";
 import { createSeedTasks } from "@/features/tasks/server/seed";
 import { queryTasks } from "@/features/tasks/lib/query-tasks";
 import type {
@@ -75,13 +76,8 @@ export function updateTask(id: string, patch: TaskPatch): Task | undefined {
   const existing = tasks.get(id);
   if (!existing) return undefined;
 
-  // Field-by-field merge: an explicit `undefined` in the patch must never erase a value.
   const updated: Task = {
-    ...existing,
-    title: patch.title ?? existing.title,
-    description: patch.description ?? existing.description,
-    status: patch.status ?? existing.status,
-    priority: patch.priority ?? existing.priority,
+    ...applyTaskPatch(existing, patch),
     updatedAt: new Date().toISOString(),
   };
   tasks.set(id, updated);

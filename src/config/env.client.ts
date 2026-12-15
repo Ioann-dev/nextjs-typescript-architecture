@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import "@/lib/zod-config";
+
 import { parseEnv } from "@/lib/parse-env";
 
 /**

@@ -9,10 +9,13 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // Two workers on the small shared CI runners: more would make timing-sensitive tests flaky.
+  ...(process.env.CI ? { workers: 2 } : {}),
+  reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
   webServer: {
     // Production build: what ships is what is tested.

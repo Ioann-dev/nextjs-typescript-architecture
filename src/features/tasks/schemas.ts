@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import "@/lib/zod-config";
+
 /**
  * Shared contract for the tasks feature. This module is browser-safe and is
  * imported by the API client, the forms and the Route Handlers, so a rule is

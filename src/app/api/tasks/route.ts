@@ -3,6 +3,7 @@ import {
   json,
   readJsonBody,
   validationError,
+  withApiGuards,
 } from "@/lib/api/server/responses";
 import {
   createTask,
@@ -15,14 +16,14 @@ import { taskInputSchema, taskListQuerySchema } from "@/features/tasks/schemas";
 // `Cache-Control: no-store` so intermediaries and the browser do not cache them either.
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request): Promise<Response> {
+export const GET = withApiGuards(async (request: Request): Promise<Response> => {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   // The schema falls back to defaults per field, so this parse cannot fail.
   const query = taskListQuerySchema.parse(params);
   return json(listTasks(query));
-}
+});
 
-export async function POST(request: Request): Promise<Response> {
+export const POST = withApiGuards(async (request: Request): Promise<Response> => {
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
 
@@ -37,4 +38,4 @@ export async function POST(request: Request): Promise<Response> {
     }
     throw error;
   }
-}
+});

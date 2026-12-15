@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import "@/lib/zod-config";
+
 export const topics = ["feedback", "question", "bug"] as const;
 
 export const showcaseFormSchema = z.object({

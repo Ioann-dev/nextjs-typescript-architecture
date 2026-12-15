@@ -1,19 +1,12 @@
-import AxeBuilder from "@axe-core/playwright";
-
 import { expect, test, type Page } from "@playwright/test";
 
-const pages = ["/", "/architecture", "/components", "/tasks"] as const;
-const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+import { findViolations } from "./axe";
 
+const pages = ["/", "/architecture", "/components", "/tasks"] as const;
 async function audit(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const violations = await findViolations(page);
   // Failures print the rule, impact and offending selectors, not just a count.
-  const summary = results.violations.map((violation) => ({
-    rule: violation.id,
-    impact: violation.impact,
-    nodes: violation.nodes.map((node) => node.target.join(" ")),
-  }));
-  expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
+  expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
 }
 
 for (const scheme of ["light", "dark"] as const) {
@@ -74,10 +67,11 @@ test.describe("page structure", () => {
     });
 
     test(`${path} skip link is the first Tab stop`, async ({ page, browserName }) => {
-      // WebKit on macOS skips links when tabbing unless the user enables it (Option+Tab).
+      // macOS WebKit only Tabs to links when the user enables it (Option+Tab); the
+      // Linux and Windows builds always do. Skip only where the platform behaves that way.
       test.skip(
-        browserName === "webkit",
-        "Safari/WebKit does not Tab to links by default",
+        browserName === "webkit" && process.platform === "darwin",
+        "WebKit on macOS does not Tab to links by default",
       );
       await page.goto(path);
       await page.keyboard.press("Tab");

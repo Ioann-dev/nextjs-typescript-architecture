@@ -21,6 +21,12 @@ pnpm-debug.log*
 .env.*
 !.env.example
 
+# credentials and deployment output (never commit)
+*.pem
+*.key
+.vercel/
+release.tgz
+
 # OS / editor
 .DS_Store
 .idea/
