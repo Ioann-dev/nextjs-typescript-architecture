@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+
+# testing
+coverage/
+
+# build and tooling artifacts
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+
+# environment files (keep the synthetic example)
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
