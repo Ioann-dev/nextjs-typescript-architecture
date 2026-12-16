@@ -1,0 +1,28 @@
+# Keep the build context small and free of anything that must not enter an image.
+.git
+.github
+node_modules
+.next
+coverage
+test-results
+playwright-report
+tsconfig.tsbuildinfo
+
+# Local configuration and secrets: never copied into an image.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Not needed to build the app
+e2e
+docs
+scripts
+*.md
+Dockerfile
+compose.yaml
+.dockerignore
+.DS_Store
+.vscode
+.idea

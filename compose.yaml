@@ -1,0 +1,33 @@
+# Local demonstration:  docker compose up --build   then open http://localhost:3000
+#
+# The demo has no authentication and keeps its data in memory, so it is bound to
+# localhost only. Do not publish this port to a network you do not trust.
+services:
+  web:
+    image: nextjs-typescript-architecture:local
+    build:
+      context: .
+      args:
+        # Inlined into the browser bundle at build time (see README "Environment variables").
+        NEXT_PUBLIC_SITE_NAME: "Next.js TypeScript Architecture"
+        NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
+        NEXT_PUBLIC_API_BASE_URL: "/api"
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Runtime server configuration (validated at startup).
+      LOG_LEVEL: info
+    # Hardened runtime profile. The app needs none of these privileges.
+    init: true # reaps zombie processes and forwards signals
+    read_only: true # the root filesystem is immutable
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=10001,gid=10001 # Next's runtime cache, the only writable app path
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 200
+    mem_limit: 512m
+    stop_grace_period: 15s
+    restart: unless-stopped

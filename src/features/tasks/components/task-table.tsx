@@ -107,15 +107,18 @@ interface TaskTableProps {
 }
 
 export function TaskTable({ tasks, onStatusChange, onEdit, onDelete }: TaskTableProps) {
+  // Fixed layout: with automatic sizing, column widths followed the content of the rows on
+  // screen, so every page or filter change shifted the columns (measured CLS of about 0.012
+  // per navigation). Explicit widths keep the columns still whatever the data.
   return (
-    <Table caption="Tasks" className="min-w-[44rem]">
+    <Table caption="Tasks" className="min-w-[50rem] table-fixed">
       <TableHead>
         <TableRow>
           <TableHeaderCell>Task</TableHeaderCell>
-          <TableHeaderCell>Status</TableHeaderCell>
-          <TableHeaderCell>Priority</TableHeaderCell>
-          <TableHeaderCell>Created</TableHeaderCell>
-          <TableHeaderCell>
+          <TableHeaderCell className="w-44">Status</TableHeaderCell>
+          <TableHeaderCell className="w-28">Priority</TableHeaderCell>
+          <TableHeaderCell className="w-36">Created</TableHeaderCell>
+          <TableHeaderCell className="w-32">
             <span className="sr-only">Actions</span>
           </TableHeaderCell>
         </TableRow>

@@ -10,7 +10,8 @@ dependencies can be reported and fixed.
 
 Use GitHub's private vulnerability reporting:
 
-1. Open the repository's **Security** tab.
+1. Open the repository's **Security** tab (or go directly to
+   `https://github.com/Ioann-dev/nextjs-typescript-architecture/security/advisories/new`).
 2. Choose **Report a vulnerability** and describe the issue.
 
 > **Maintainer note:** private vulnerability reporting must be enabled by the repository owner
@@ -51,9 +52,17 @@ vulnerabilities:
 Reports about these will be closed with a pointer to this section, unless they show that a
 documented limit can be bypassed (for example, exceeding the 200-task cap or the body limit).
 
+## Running the container safely
+
+The Docker image and `compose.yaml` are hardened (non-root user, read-only filesystem, no capabilities,
+`no-new-privileges`, bound to localhost), but the application inside is the unauthenticated demo.
+**Do not expose it to an untrusted network.** The in-memory store is per process, so more than one replica
+would serve different data.
+
 ## Automated checks
 
-CI runs a dependency audit (`pnpm audit`), GitHub dependency review on pull requests, CodeQL
-analysis, and a scan that fails the build if server-only code or source maps reach the client
-bundle. Dependabot proposes dependency and action updates. These reduce risk but are not a
-substitute for review.
+CI runs a dependency audit (`pnpm audit`), a secret scan over the files and the full Git history,
+a scan that fails the build if server-only code or source maps reach the client bundle, and a container
+smoke test (non-root, read-only filesystem, graceful shutdown). On public repositories it also runs GitHub
+dependency review on pull requests and CodeQL. Dependabot proposes dependency and action updates. These
+reduce risk but are not a substitute for review.

@@ -1,0 +1,4 @@
+# Engineering reference and demo; nothing here needs to be indexed.
+User-agent: *
+Allow: /
+Disallow: /api/

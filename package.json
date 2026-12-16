@@ -4,6 +4,27 @@
   "private": true,
   "type": "module",
   "description": "Technical reference for a modular, type-safe Next.js App Router architecture.",
+  "author": "Ioann Serediuk",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ioann-dev/nextjs-typescript-architecture.git"
+  },
+  "homepage": "https://github.com/Ioann-dev/nextjs-typescript-architecture#readme",
+  "bugs": {
+    "url": "https://github.com/Ioann-dev/nextjs-typescript-architecture/issues"
+  },
+  "keywords": [
+    "nextjs",
+    "react",
+    "typescript",
+    "architecture",
+    "tanstack-query",
+    "zod",
+    "playwright",
+    "accessibility",
+    "docker",
+    "reference"
+  ],
   "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=22.12.0"
@@ -23,7 +44,12 @@
     "measure": "node scripts/measure.mjs",
     "test:coverage": "vitest run --coverage",
     "check:bundle": "node scripts/check-bundles.mjs",
-    "check:leaks": "node scripts/check-leaks.mjs"
+    "check:leaks": "node scripts/check-leaks.mjs",
+    "docker:build": "docker build -t nextjs-typescript-architecture .",
+    "docker:smoke": "bash scripts/docker-smoke.sh",
+    "check:workflows": "node scripts/check-workflows.mjs",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "screenshots": "node scripts/capture-screenshots.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.17",
@@ -54,6 +80,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
     "eslint-config-prettier": "^10.2.0",
+    "js-yaml": "^5.6.0",
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",

@@ -95,6 +95,37 @@ export function withApiGuards<Args extends unknown[]>(
 
 export type BodyResult = { ok: true; data: unknown } | { ok: false; response: Response };
 
+const tooLarge = (): BodyResult => ({
+  ok: false,
+  response: errorResponse(413, "payload_too_large", "The request body is too large."),
+});
+
+/**
+ * Reads the body as a stream and stops as soon as the limit is exceeded. A chunked
+ * request has no `Content-Length` to check up front, so counting bytes while reading is
+ * what actually bounds memory use; the rest of the body is never buffered.
+ */
+async function readBoundedText(request: Request): Promise<string | null> {
+  if (!request.body) return "";
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let received = 0;
+  let text = "";
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    if (received > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 /** Reads a bounded JSON body, rejecting wrong content types, oversize and malformed input. */
 export async function readJsonBody(request: Request): Promise<BodyResult> {
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
@@ -108,22 +139,13 @@ export async function readJsonBody(request: Request): Promise<BodyResult> {
     };
   }
 
-  // Reject on the declared size first so an oversized body is not read into memory.
+  // Cheap early rejection when the size is declared; the stream check below is what
+  // protects against a missing or lying Content-Length.
   const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
-    return {
-      ok: false,
-      response: errorResponse(413, "payload_too_large", "The request body is too large."),
-    };
-  }
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return tooLarge();
 
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
-    return {
-      ok: false,
-      response: errorResponse(413, "payload_too_large", "The request body is too large."),
-    };
-  }
+  const text = await readBoundedText(request);
+  if (text === null) return tooLarge();
 
   try {
     return { ok: true, data: JSON.parse(text) as unknown };
